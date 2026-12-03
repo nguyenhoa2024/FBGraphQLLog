@@ -5,6 +5,7 @@
 // Chi de LAY doc_id + variables thuc cua app (comment/react...). Khong sua gi cua app.
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
+#import <objc/runtime.h>
 #import <sys/socket.h>
 #import <netinet/in.h>
 #import <unistd.h>
@@ -14,6 +15,44 @@
 static const int kPort = 46981;
 static NSMutableArray<NSString *> *gCap;
 static NSObject *gLock;
+
+static void addEntry(NSString *entry) {
+    @synchronized(gLock) {
+        if (!gCap) gCap = [NSMutableArray array];
+        [gCap addObject:entry];
+        while (gCap.count > 150) [gCap removeObjectAtIndex:0];
+    }
+}
+
+// Log request FB o tang dung params (TRUOC transport C++/QUIC): params chua
+// doc_id + fb_api_req_friendly_name + variables.
+static void recordReq(NSString *path, NSString *fn, id params) {
+    @try {
+        NSMutableString *s = [NSMutableString string];
+        [s appendFormat:@"friendlyName=%@\npath=%@\n", fn ?: @"?", path ?: @"?"];
+        if ([params isKindOfClass:[NSDictionary class]]) {
+            for (id k in (NSDictionary *)params) {
+                id v = ((NSDictionary *)params)[k];
+                NSString *vs = [v isKindOfClass:[NSString class]] ? v : [v description];
+                if (vs.length > 6000) vs = [vs substringToIndex:6000];
+                [s appendFormat:@"  %@ = %@\n", k, vs];
+            }
+        } else if (params) {
+            NSString *vs = [params description];
+            if (vs.length > 6000) vs = [vs substringToIndex:6000];
+            [s appendFormat:@"  params = %@\n", vs];
+        }
+        addEntry([NSString stringWithFormat:@"==== %@ [REQ]\n%@\n", [NSDate date], s]);
+    } @catch (__unused NSException *e) {}
+}
+
+// Swizzle initWithPath:parameters:httpMethod:friendlyName:callerClass: tren
+// FBNetworkerRequest / FBGraphRequest (tra class theo TEN -> khong enum, ne RASP).
+static IMP gOrigInit = NULL;
+static id hookedInit(id self, SEL _cmd, NSString *path, id params, NSString *httpMethod, NSString *fn, id callerClass) {
+    recordReq(path, fn, params);
+    return ((id (*)(id, SEL, NSString *, id, NSString *, NSString *, id))gOrigInit)(self, _cmd, path, params, httpMethod, fn, callerClass);
+}
 
 static BOOL dataHasMarker(NSData *d) {
     if (d.length == 0 || d.length > 3000000) return NO;
@@ -34,12 +73,7 @@ static void record(NSString *url, NSData *body) {
         if (!s) s = [[NSString alloc] initWithData:body encoding:NSASCIIStringEncoding];
         if (!s.length) return;
         if (s.length > 12000) s = [s substringToIndex:12000];
-        NSString *entry = [NSString stringWithFormat:@"==== %@\nURL: %@\n%@\n\n", [NSDate date], url ?: @"?", s];
-        @synchronized(gLock) {
-            if (!gCap) gCap = [NSMutableArray array];
-            [gCap addObject:entry];
-            while (gCap.count > 120) [gCap removeObjectAtIndex:0];
-        }
+        addEntry([NSString stringWithFormat:@"==== %@ [URL]\nURL: %@\n%@\n\n", [NSDate date], url ?: @"?", s]);
     } @catch (__unused NSException *e) {}
 }
 
@@ -128,6 +162,20 @@ static void serverLoop(void) {
     @autoreleasepool {
         gLock = [NSObject new];
         gCap = [NSMutableArray array];
+        // Swizzle init cua request FB (bat doc_id+variables truoc transport)
+        @try {
+            SEL sel = NSSelectorFromString(@"initWithPath:parameters:httpMethod:friendlyName:callerClass:");
+            const char *cands[] = { "FBNetworkerRequest", "FBGraphRequest", NULL };
+            for (int i = 0; cands[i]; i++) {
+                Class cls = objc_getClass(cands[i]);
+                if (!cls) continue;
+                Method m = class_getInstanceMethod(cls, sel);
+                if (!m) continue;
+                gOrigInit = method_getImplementation(m);
+                method_setImplementation(m, (IMP)hookedInit);
+                break;
+            }
+        } @catch (__unused NSException *e) {}
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{ serverLoop(); });
     }
 }
