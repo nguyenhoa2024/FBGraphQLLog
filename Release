@@ -1,0 +1,12 @@
+Origin: HoaQn Repo
+Label: HoaQn Repo
+Suite: stable
+Version: 1.0
+Codename: ios
+Architectures: iphoneos-arm64e
+Components: main
+Description: FBGraphQLLog - bat doc_id/endpoint GraphQL cua app FB
+MD5Sum:
+ 606283939b953ba029af46e562e80940 558 Packages
+SHA256:
+ 17d27e4d54bf3bd3f4cec670b10fe2f1b36bdd690967413b12172ed2c7abe92b 558 Packages
