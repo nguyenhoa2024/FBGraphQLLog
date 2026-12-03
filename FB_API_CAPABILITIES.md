@@ -44,8 +44,17 @@ Dùng chung với helper [`fb_api_interact.lua`](./fb_api_interact.lua). Mục �
 | **Đổi tên (name)** | `POST /me?name=` → **Permission denied (code 10)**; `first_name`+`last_name` → trả `true` nhưng **KHÔNG áp dụng**; `/me/name` unsupported. Mutation đổi tên thật KHÔNG có trong inventory (FB làm qua **Bloks server-driven** + xác nhận mật khẩu + review, giới hạn ~60 ngày/lần). → **CHỈ GUI** (Cài đặt → Tên) |
 | doc_id của GraphQL mutation (comment/react... của app) | FB 588 đẩy qua native **Tigon/QUIC** (C++), ObjC hook không bắt được → dùng REST ở trên thay vì doc_id |
 
+## Đã soi FULL GraphQL surface của app (không chỉ REST)
+Bung cả **FBSharedFramework** (181MB) → tổng **~5733 operation**: 846 ở binary chính ([FB_API_report.txt](./FB_API_report.txt)) + **4887 ở framework** ([FB_API_operations_framework.txt](./FB_API_operations_framework.txt)). Kết quả soi theo từng mục:
+- **Follow**: `FBActorSubscribeCoreMutation`/`Unsubscribe` — **mutation thật** (+ REST `/subscribers`). ✅
+- **Story**: `FBStoryCreateMutation`/`FBStoryMutation` — **mutation thật** (cần doc_id). 
+- **Cover**: chỉ `FBMemorializedUpdateCoverPhotoMutation` (acc tưởng niệm). Cover thường **KHÔNG có mutation cố định**.
+- **Kết bạn**: chỉ `ParentApprovedUserFriendRequestMutation` (teen). Gửi kết bạn thường **KHÔNG có**.
+- **Đổi tên** / **privacy audience (ai follow/ai kết bạn)**: **KHÔNG có mutation nào**.
+- → Mấy cái "không có" (cover/đổi tên/kết bạn/bật-privacy) là **Bloks server-driven**: FB gửi flow + action động từ server lúc runtime (không phải op cố định), xác nhận mật khẩu/review. **Không có API cố định gọi được → chỉ GUI.** doc_id không bắt được vì FB 588 đẩy qua native Tigon/QUIC.
+
 ## Ghi chú
-- Token first-party **có đủ mọi quyền legacy**, nhưng nhiều hành động **nhắm người khác** (follow/kết bạn/poke) và **privacy settings** FB đã **khoá REST** → chỉ còn GraphQL mutation (846 operation trong inventory, xem [FB_API_report.txt](./FB_API_report.txt)) hoặc GUI.
+- Token first-party **có đủ mọi quyền legacy**, nhưng nhiều hành động **nhắm người khác** (follow/kết bạn/poke) và **privacy settings** FB đã **khoá REST** → chỉ còn GraphQL mutation (xem inventory) hoặc GUI.
 - **`true` từ REST ≠ áp dụng thật**: `cover=`, `allow_subscriptions=` là accept-nhưng-ignore (deprecated).
 - **Chống hành động lạ:** cùng IP/proxy acc, giãn nhịp random, UA app khớp device, giới hạn/ngày.
 - **Chặn safety:** follow/kết bạn/poke nhắm người lạ thật = bị chặn (liên hệ bên thứ 3); test thì nhắm acc thứ 2 của chính mình.
