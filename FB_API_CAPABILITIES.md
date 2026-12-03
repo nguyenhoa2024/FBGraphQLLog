@@ -26,6 +26,7 @@ Dùng chung với helper [`fb_api_interact.lua`](./fb_api_interact.lua). Mục �
 | **Publish ảnh** | `POST /me/feed` + `attached_media[0]={"media_fbid":"<photo_id>"}` | `{"id"}` (nhiều ảnh: thêm `[1]`,`[2]`) |
 | **Ảnh + caption** | như trên + `message=<caption>` | post có ảnh + chữ |
 | **Set Avatar (AVT)** | upload `published=false` → `POST /me/picture` + `photo=<photo_id>` | đổi avatar thật |
+| **Set Avatar + caption** | `POST /me/picture` + `photo=<id>` + **`caption=<text>`** | ✅ avatar đổi + post "đã cập nhật ảnh đại diện" có `message`=caption |
 | Xoá (post/comment) | `DELETE /{id}` | `true` |
 | Đọc reel/video | `GET /v19.0/{id}?fields=id,permalink_url,length,views` | đọc được `views`, `length` |
 
