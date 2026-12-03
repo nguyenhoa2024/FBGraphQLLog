@@ -48,3 +48,11 @@ Trạng thái:
 
 Helper: `fb.cmt_status(cid)` → ok|hidden|gone|err; `fb.cmt_spam(cid)` → (isSpam, status); `fb.cmt_remove(cid)` = DELETE; `fb.cmt_check(cids, remove_hidden)` quét 1 loạt, tự gỡ cái hidden.
 LƯU Ý: comment đang nhận điểm farm thì ĐỪNG auto-gỡ (farm audit sẽ fail) — chỉ dùng để phát hiện acc đang bị spam-flag mà hãm nhịp/đổi acc.
+
+### Enumerate field moderation comment (v7.0, token user) — do LIVE
+- CÓ (token user): `is_hidden`, `is_private`, `can_remove`, `can_comment`, `can_like`, `permalink_url`(link `?comment_id=`).
+- Admin-only `(#210) page access token required`: `can_hide`, `can_reply_privately`, `private_reply_conversation`.
+- KHÔNG tồn tại `(#100) nonexisting field`: `status`, `is_pending`, `pending`, `approval_status`, `review_status`, `moderation_status`, `is_approved`.
+
+**=> Comment "đợi duyệt" (pending approval) KHÔNG check được bằng token user** — FB không expose cờ nào; duyệt là tính năng admin page/group (cần page/group admin token). Comment pending vẫn trả id như thường.
+**"Bị từ chối" (rejected) = bị gỡ** → `subcode 33 gone` (đã bắt được). Rejected tự mất, không cần gỡ; chỉ `hidden` mới còn id để DELETE.
