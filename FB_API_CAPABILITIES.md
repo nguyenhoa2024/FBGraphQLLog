@@ -40,7 +40,7 @@ Dùng chung với helper [`fb_api_interact.lua`](./fb_api_interact.lua). Mục �
 | **Kết bạn (add friend)** | `POST /me/friends/{id}` và `POST /{id}/friends` → **"Unsupported post request"** (REST đã gỡ hẳn). → `FBActor...FriendRequest` GraphQL / **GUI**. (Lưu ý: *follow* thì được — xem bảng ✅) |
 | Poke | deprecated |
 | Bật follow cho acc mình | `POST /me?allow_subscriptions=true` trả `true` nhưng **deprecated** (`code 12`), không chắc áp dụng |
-| Privacy settings (ai được follow / ai gửi kết bạn = mọi người / công khai danh mục) | **không có REST** (settings của user). → app **Cài đặt → Quyền riêng tư** (GUI) / GraphQL |
+| **Bật công khai follow / "ai gửi kết bạn = mọi người" / công khai danh mục** | **không có REST**. BẪY: `POST /me?allow_subscriptions=true` (và cả param bịa `followers_enabled`, `friend_request_setting`...) đều trả `true` nhưng **KHÔNG set gì** (`POST /me` trả true cho mọi param). → chỉ chỉnh qua app **Cài đặt → Quyền riêng tư** (GUI) / GraphQL |
 | **Đổi tên (name)** | `POST /me?name=` → **Permission denied (code 10)**; `first_name`+`last_name` → trả `true` nhưng **KHÔNG áp dụng**; `/me/name` unsupported. Mutation đổi tên thật KHÔNG có trong inventory (FB làm qua **Bloks server-driven** + xác nhận mật khẩu + review, giới hạn ~60 ngày/lần). → **CHỈ GUI** (Cài đặt → Tên) |
 | doc_id của GraphQL mutation (comment/react... của app) | FB 588 đẩy qua native **Tigon/QUIC** (C++), ObjC hook không bắt được → dùng REST ở trên thay vì doc_id |
 
