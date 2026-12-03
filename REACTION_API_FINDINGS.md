@@ -32,3 +32,19 @@ Test lật liên tiếp trên 1 photo người lạ (non-group):
 - `fb_api_interact.lua`: `M.REACT_REST = {LIKE,LOVE,WOW,HAHA,SAD,ANGRY}` (set được qua REST); `M.alive(id)` phân biệt die vs blocked.
 - `FARM_TDTT_API.lua`: thả ĐÚNG type (bỏ fallback→like); care/group → báo die=false trung thực; delay 3-5s trước khi report (gửi duyệt).
 - Farm cycle LIVE: commentfb 4/4 accept; reaction — like 2/2 OK, love/haha trên group acc chưa join → FAIL `[acc ko tuong tac duoc]` die=false, farm vẫn accept report.
+
+## Check comment bị spam / ẩn / gỡ (LIVE 2026-12-03)
+
+FB **KHÔNG có field `is_spam`**. Check gián tiếp bằng comment node (`is_hidden`, `can_remove`), NHƯNG chỉ đọc được ở **version v2.2..v7.x**:
+- Không version → `(#12) hide_unhide_comments requires version v2.2 or higher`.
+- v8.0+ → `(#12) Prefer GraphCommentNode instead is deprecated` (mọi field).
+- `GET /v7.0/{comment_id}?fields=id,is_hidden,can_remove` → chạy ngon.
+
+Trạng thái:
+- `is_hidden:false` + đọc được → **ok** (sống, hiện bình thường).
+- `is_hidden:true` → **hidden** (FB ẩn = coi spam/kém chất lượng).
+- GET lỗi `error_subcode:33 "does not exist"` → **gone** (đã bị gỡ/auto-xóa, hoặc post bị xóa).
+- Gỡ comment của mình: `DELETE /{comment_id}` (cần `can_remove:true`).
+
+Helper: `fb.cmt_status(cid)` → ok|hidden|gone|err; `fb.cmt_spam(cid)` → (isSpam, status); `fb.cmt_remove(cid)` = DELETE; `fb.cmt_check(cids, remove_hidden)` quét 1 loạt, tự gỡ cái hidden.
+LƯU Ý: comment đang nhận điểm farm thì ĐỪNG auto-gỡ (farm audit sẽ fail) — chỉ dùng để phát hiện acc đang bị spam-flag mà hãm nhịp/đổi acc.

@@ -215,6 +215,37 @@ function M.alive(id)
   return type(r) == "table" and r.id ~= nil
 end
 
+-- ===== CHECK COMMENT SPAM / BI AN / BI GO =====
+-- FB KHONG co field is_spam. Doc comment node (is_hidden/can_remove) CHI chay version v2.2..v7.x;
+-- v8.0+ -> "(#12) Prefer GraphCommentNode ... deprecated"; khong version -> "hide_unhide_comments requires v2.2+".
+local CVER = "/v7.0"
+-- Trang thai 1 comment: "ok" | "hidden"(bi an = FB coi spam/kem chat luong) | "gone"(da bi go/xoa, subcode 33) | "err"
+function M.cmt_status(cid)
+  local r = _call("GET", CVER .. "/" .. cid, { fields = "id,is_hidden,can_remove" })
+  if type(r) == "table" then
+    if r.id then return (r.is_hidden == true) and "hidden" or "ok", r end
+    if type(r.error) == "table" then
+      local sub = tonumber(r.error.error_subcode)
+      if sub == 33 or tostring(r.error.message or ""):lower():find("does not exist", 1, true) then return "gone", r end
+    end
+  end
+  return "err", r
+end
+-- Bi FB coi la spam? (an hoac da bi go). Tra: isSpam(bool), status(string)
+function M.cmt_spam(cid) local s = M.cmt_status(cid); return (s == "hidden" or s == "gone"), s end
+-- Go comment cua chinh minh (DELETE /{cid}). Chi go duoc neu can_remove / la comment cua minh.
+function M.cmt_remove(cid) return M.del(cid) end
+-- Check 1 loat cid: tra map cid->status va (neu remove_hidden=true) tu go cac comment "hidden".
+function M.cmt_check(cids, remove_hidden)
+  local out = {}
+  for _, cid in ipairs(cids) do
+    local st = M.cmt_status(cid)
+    if st == "hidden" and remove_hidden then st = M.ok(M.cmt_remove(cid)) and "hidden_removed" or "hidden_rm_fail" end
+    out[cid] = st
+  end
+  return out
+end
+
 -- ===== UPLOAD ANH =====
 -- src: url cong khai (FB tu fetch) | bytes jpeg (multipart) | {url=}/{data=}. Tra {id=photo_id}.
 local function _norm_src(src)
