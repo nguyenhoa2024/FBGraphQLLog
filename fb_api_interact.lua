@@ -9,7 +9,6 @@ local M = {}
 local HOST       = "https://b-graph.facebook.com"
 local TOKEN_URL  = "http://127.0.0.1:46980/"
 local VS_URL     = "http://127.0.0.1:8080/"
-local CACHE_FILE = "/var/mobile/Media/1ferver/lua/scripts/fb_token_cache.txt"
 local CNT_FILE   = "/var/mobile/Media/1ferver/lua/scripts/fb_api_count.txt"
 local TIMEOUT    = 15
 local FB_AV, FB_BV = "588.1.0.66.71", "1119078847"
@@ -17,8 +16,8 @@ local FB_AV, FB_BV = "588.1.0.66.71", "1119078847"
 M.min_delay, M.max_delay = 2, 6   -- giay/hanh dong (0,0 = tat)
 M.daily_cap = 0                   -- 0 = khong gioi han
 
-local DEV = { hw = nil, os = nil, loc = "vi_VN" }
-local _token, _ua = nil, nil
+local DEV = { hw = nil, os = nil, loc = nil }   -- set_device() de ep tay; nil = lay live tu VietSpoof
+local _token, _ua, _vsp = nil, nil, nil
 
 math.randomseed(os.time())
 
@@ -51,14 +50,12 @@ local function _fetch_token()
   return nil
 end
 
+-- Moi lan CHAY lay token tu 46980 (= acc dang login hien tai), cache trong 1 lan chay,
+-- chi refresh khi loi 190. Khong luu file -> doi acc la tu dong khop acc moi.
 function M.get_token(force)
   if (not force) and _token then return _token end
-  if (not force) and (not _token) then
-    local c = _read(CACHE_FILE); if c then c = c:gsub("%s+$","") end
-    if c and #c > 20 then _token = c; return _token end
-  end
   local t = _fetch_token()
-  if t then _token = t; _write(CACHE_FILE, t) end
+  if t then _token = t end
   return _token
 end
 
@@ -76,26 +73,30 @@ local MODEL_MAP = {
   ["iPhone XS Max"]="iPhone11,6", ["iPhone XS"]="iPhone11,2", ["iPhone XR"]="iPhone11,8",
 }
 
-function M.set_device(hw, osver, loc) DEV.hw=hw; DEV.os=osver; if loc then DEV.loc=loc end; _ua=nil end
+function M.set_device(hw, osver, loc) DEV.hw=hw; DEV.os=osver; if loc then DEV.loc=loc end; _ua=nil; _vsp=nil end
 
 local function _vs_params()
   local code, body = _hget(VS_URL)
   if code == 200 and body then
-    return body:match('"ProductType":"([^"]+)"'), body:match('"OSVersion":"([^"]+)"')
+    return body:match('"ProductType":"([^"]+)"'), body:match('"OSVersion":"([^"]+)"'), body:match('"LocaleIdentifier":"([^"]+)"')
   end
 end
 
+-- Cache VietSpoof params trong 1 lan chay (ProductType->hw, OSVersion, Locale)
+local function _vsget()
+  if _vsp then return _vsp end
+  local pt, o, l = _vs_params()
+  _vsp = { hw = pt and MODEL_MAP[pt], os = o, loc = l }
+  return _vsp
+end
+local function _locale() return DEV.loc or _vsget().loc or "vi_VN" end
+
+-- UA lay LIVE theo device VietSpoof dang spoof (khop acc). Cache trong 1 lan chay.
 local function _get_ua()
   if _ua then return _ua end
-  local hw, osv = DEV.hw, DEV.os
-  if not (hw and osv) then
-    local pt, o = _vs_params()
-    if o and not osv then osv = o end
-    if pt and not hw then hw = MODEL_MAP[pt] end
-  end
-  hw = hw or "iPhone15,3"; osv = osv or "17.5.1"
+  local v = _vsget()
   _ua = string.format("[FBAN/FBIOS;FBAV/%s;FBBV/%s;FBDV/%s;FBMD/iPhone;FBSN/iOS;FBSV/%s;FBSS/3;FBID/phone;FBLC/%s;FBOP/5;FBRV/0]",
-                      FB_AV, FB_BV, hw, osv, DEV.loc)
+                      FB_AV, FB_BV, DEV.hw or v.hw or "iPhone15,3", DEV.os or v.os or "17.5.1", _locale())
   return _ua
 end
 
@@ -174,8 +175,8 @@ local function _call(method, path, params, _retried)
 end
 M.call = _call
 
-function M.comment(obj, msg) return _call("POST", "/"..obj.."/comments", { message = msg, format = "json", locale = DEV.loc }) end
-function M.reply(cmt, msg)   return _call("POST", "/"..cmt.."/comments", { message = msg, format = "json", locale = DEV.loc }) end
+function M.comment(obj, msg) return _call("POST", "/"..obj.."/comments", { message = msg, format = "json", locale = _locale() }) end
+function M.reply(cmt, msg)   return _call("POST", "/"..cmt.."/comments", { message = msg, format = "json", locale = _locale() }) end
 function M.like(obj)         return _call("POST", "/"..obj.."/likes",     { format = "json" }) end
 function M.react(obj, t)     return _call("POST", "/"..obj.."/reactions", { type = string.upper(t), format = "json" }) end
 function M.unreact(obj)      return _call("DELETE","/"..obj.."/likes",    nil) end
