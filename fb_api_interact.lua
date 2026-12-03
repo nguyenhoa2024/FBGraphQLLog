@@ -40,12 +40,18 @@ local function _hdelete(url, headers)
   return code, rbody
 end
 
+-- Token NHU NHAU tren jb va nojb (EAA first-party), chi khac NGUON lay:
+--   jb  : tweak FBTokenExport serve localhost:46980 (cookie|token).
+--   nojb: khong co tweak -> doc file (ham getFBToken() parse .adbk/plist, dinh nghia o token.txt) hoac M.set_token thu cong.
 local function _fetch_token()
-  local code, body = _hget(TOKEN_URL)
+  local code, body = _hget(TOKEN_URL)                 -- jb: tweak @46980
   if code == 200 and body then
-    local clean = body:gsub("%s+$","")
-    local tok = clean:match("([^|]*)$")
+    local tok = body:gsub("%s+$", ""):match("([^|]*)$")
     if tok and #tok > 20 then return tok end
+  end
+  if type(_G.getFBToken) == "function" then           -- nojb: doc token tu file
+    local ok, t = pcall(_G.getFBToken)
+    if ok and type(t) == "string" and #t > 20 then return t end
   end
   return nil
 end
@@ -235,15 +241,23 @@ end
 function M.cmt_spam(cid) local s = M.cmt_status(cid); return (s == "hidden" or s == "gone"), s end
 -- Go comment cua chinh minh (DELETE /{cid}). Chi go duoc neu can_remove / la comment cua minh.
 function M.cmt_remove(cid) return M.del(cid) end
--- Check 1 loat cid: tra map cid->status va (neu remove_hidden=true) tu go cac comment "hidden".
-function M.cmt_check(cids, remove_hidden)
-  local out = {}
+-- Check 1 loat cid. remove_bad=true -> CHI go comment "hidden" (bi an); "gone"(bi tu choi) da tu mat; "ok"(song) GIU NGUYEN.
+-- Tra: out(map cid->trang thai), sum{ok,hidden,gone,removed,err}
+function M.cmt_check(cids, remove_bad)
+  local out, sum = {}, { ok = 0, hidden = 0, gone = 0, removed = 0, err = 0 }
   for _, cid in ipairs(cids) do
     local st = M.cmt_status(cid)
-    if st == "hidden" and remove_hidden then st = M.ok(M.cmt_remove(cid)) and "hidden_removed" or "hidden_rm_fail" end
+    if st == "ok" then sum.ok = sum.ok + 1
+    elseif st == "gone" then sum.gone = sum.gone + 1          -- bi tu choi/go roi, khong can lam gi
+    elseif st == "hidden" then
+      sum.hidden = sum.hidden + 1
+      if remove_bad then
+        if M.ok(M.cmt_remove(cid)) then st = "hidden_removed"; sum.removed = sum.removed + 1 else st = "hidden_rm_fail" end
+      end
+    else sum.err = sum.err + 1 end
     out[cid] = st
   end
-  return out
+  return out, sum
 end
 
 -- ===== UPLOAD ANH =====
