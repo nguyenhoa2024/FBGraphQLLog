@@ -18,6 +18,7 @@ Dùng chung với helper [`fb_api_interact.lua`](./fb_api_interact.lua). Mục �
 | Like | `POST /{obj}/likes` | `true` |
 | **React 7 biểu cảm** | `POST /{obj}/reactions` + `type=LIKE\|LOVE\|CARE\|HAHA\|WOW\|SAD\|ANGRY` | `{"success":true}` (CARE=thương, LOVE=tim) |
 | Gỡ reaction/like | `DELETE /{obj}/likes` | `true` |
+| **Theo dõi (follow)** | `POST /{user_id}/subscribers` | `true` — verify `/me/subscribedto` `total_count` tăng. Gỡ: `DELETE /{id}/subscribers` |
 | Đăng status | `POST /me/feed` + `message=` | `{"id"}` |
 | Share bài/link | `POST /me/feed` + `link=<url>` + `message=` | `{"id"}` |
 | **Đăng CÔNG KHAI** (để người khác share) | `POST /me/feed` + `message=` + `privacy={"value":"EVERYONE"}` | bài Công khai |
@@ -36,8 +37,7 @@ Dùng chung với helper [`fb_api_interact.lua`](./fb_api_interact.lua). Mục �
 | **View / watch reel** | view = telemetry lúc app phát, **không có edge REST**; deep-link `fb://reel/{id}` rơi về home feed (FB chặn). → view thật chỉ qua app phát video |
 | **Up Story (user)** | `POST /me/photo_stories` / `/me/stories` → **Unsupported** (edge story chỉ cho **Page**, không cho user); `GET /me/stories` nonexisting. → `FBStoryCreateMutation`/`FBStoryMutation` (GraphQL) hoặc **GUI** "Tạo tin" |
 | **Lấy id reel đang xem** | **KHÔNG có API** (FB không có edge "đang xem"; reel fetch đi native QUIC). Chỉ có mẹo GUI copy-link (không phải API) → bỏ qua |
-| **Theo dõi (follow)** người khác | REST `/subscribers` **deprecated** (`code 12`). → `FBActorSubscribeCoreMutation` (GraphQL) / **GUI** tap "Theo dõi" |
-| **Kết bạn** | REST `/friends` đã gỡ (chỉ chạy giữa test-user). → GraphQL mutation / **GUI** |
+| **Kết bạn (add friend)** | `POST /me/friends/{id}` và `POST /{id}/friends` → **"Unsupported post request"** (REST đã gỡ hẳn). → `FBActor...FriendRequest` GraphQL / **GUI**. (Lưu ý: *follow* thì được — xem bảng ✅) |
 | Poke | deprecated |
 | Bật follow cho acc mình | `POST /me?allow_subscriptions=true` trả `true` nhưng **deprecated** (`code 12`), không chắc áp dụng |
 | Privacy settings (ai được follow / ai gửi kết bạn = mọi người / công khai danh mục) | **không có REST** (settings của user). → app **Cài đặt → Quyền riêng tư** (GUI) / GraphQL |
