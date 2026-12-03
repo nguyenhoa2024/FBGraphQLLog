@@ -1,0 +1,190 @@
+-- fb_api_interact.lua
+-- Tuong tac FB qua Graph API (app-like) bang token localhost 46980 (tweak FBTokenExport).
+-- Da test LIVE tren 5.248: comment/reply/like/react(7)/share/post/delete deu chay.
+-- Thiet ke: CACHE token, CHI refresh khi loi 190 (khong spam 46980 -> khong spam toast app).
+-- HTTP builtin XXTouch: get(url,timeout,headers)->code,hdr,body ; post(url,timeout,headers,body)->code,hdr,body.
+
+local M = {}
+
+local HOST       = "https://b-graph.facebook.com"
+local TOKEN_URL  = "http://127.0.0.1:46980/"
+local VS_URL     = "http://127.0.0.1:8080/"
+local CACHE_FILE = "/var/mobile/Media/1ferver/lua/scripts/fb_token_cache.txt"
+local CNT_FILE   = "/var/mobile/Media/1ferver/lua/scripts/fb_api_count.txt"
+local TIMEOUT    = 15
+local FB_AV, FB_BV = "588.1.0.66.71", "1119078847"
+
+M.min_delay, M.max_delay = 2, 6   -- giay/hanh dong (0,0 = tat)
+M.daily_cap = 0                   -- 0 = khong gioi han
+
+local DEV = { hw = nil, os = nil, loc = "vi_VN" }
+local _token, _ua = nil, nil
+
+math.randomseed(os.time())
+
+local function _read(p) local f=io.open(p,"rb"); if not f then return nil end local s=f:read("*a"); f:close(); return s end
+local function _write(p,s) local f=io.open(p,"wb"); if f then f:write(s); f:close() end end
+
+local function _hget(url, headers)
+  local ok, code, _, body = pcall(http.get, url, TIMEOUT, headers)
+  if not ok then return nil, tostring(code) end
+  return code, body
+end
+local function _hpost(url, headers, body)
+  local ok, code, _, rbody = pcall(http.post, url, TIMEOUT, headers, body or "")
+  if not ok then return nil, tostring(code) end
+  return code, rbody
+end
+local function _hdelete(url, headers)
+  local ok, code, _, rbody = pcall(http.delete, url, TIMEOUT, headers)
+  if not ok then return nil, tostring(code) end
+  return code, rbody
+end
+
+local function _fetch_token()
+  local code, body = _hget(TOKEN_URL)
+  if code == 200 and body then
+    local clean = body:gsub("%s+$","")
+    local tok = clean:match("([^|]*)$")
+    if tok and #tok > 20 then return tok end
+  end
+  return nil
+end
+
+function M.get_token(force)
+  if (not force) and _token then return _token end
+  if (not force) and (not _token) then
+    local c = _read(CACHE_FILE); if c then c = c:gsub("%s+$","") end
+    if c and #c > 20 then _token = c; return _token end
+  end
+  local t = _fetch_token()
+  if t then _token = t; _write(CACHE_FILE, t) end
+  return _token
+end
+
+-- marketing name -> hardware identifier cho UA (bo sung them tuy fleet)
+local MODEL_MAP = {
+  ["iPhone 17 Pro Max"]="iPhone18,2", ["iPhone 17 Pro"]="iPhone18,1", ["iPhone 17"]="iPhone18,3",
+  ["iPhone Air"]="iPhone18,4", ["iPhone 17e"]="iPhone18,5",
+  ["iPhone 16 Pro Max"]="iPhone17,2", ["iPhone 16 Pro"]="iPhone17,1", ["iPhone 16 Plus"]="iPhone17,4",
+  ["iPhone 16"]="iPhone17,3", ["iPhone 16e"]="iPhone17,5",
+  ["iPhone 15 Pro Max"]="iPhone16,2", ["iPhone 15 Pro"]="iPhone16,1", ["iPhone 15 Plus"]="iPhone15,5", ["iPhone 15"]="iPhone15,4",
+  ["iPhone 14 Pro Max"]="iPhone15,3", ["iPhone 14 Pro"]="iPhone15,2", ["iPhone 14 Plus"]="iPhone14,8", ["iPhone 14"]="iPhone14,7",
+  ["iPhone 13 Pro Max"]="iPhone14,3", ["iPhone 13 Pro"]="iPhone14,2", ["iPhone 13"]="iPhone14,5", ["iPhone 13 mini"]="iPhone14,4",
+  ["iPhone 12 Pro Max"]="iPhone13,4", ["iPhone 12 Pro"]="iPhone13,3", ["iPhone 12"]="iPhone13,2", ["iPhone 12 mini"]="iPhone13,1",
+  ["iPhone 11 Pro Max"]="iPhone12,5", ["iPhone 11 Pro"]="iPhone12,3", ["iPhone 11"]="iPhone12,1",
+  ["iPhone XS Max"]="iPhone11,6", ["iPhone XS"]="iPhone11,2", ["iPhone XR"]="iPhone11,8",
+}
+
+function M.set_device(hw, osver, loc) DEV.hw=hw; DEV.os=osver; if loc then DEV.loc=loc end; _ua=nil end
+
+local function _vs_params()
+  local code, body = _hget(VS_URL)
+  if code == 200 and body then
+    return body:match('"ProductType":"([^"]+)"'), body:match('"OSVersion":"([^"]+)"')
+  end
+end
+
+local function _get_ua()
+  if _ua then return _ua end
+  local hw, osv = DEV.hw, DEV.os
+  if not (hw and osv) then
+    local pt, o = _vs_params()
+    if o and not osv then osv = o end
+    if pt and not hw then hw = MODEL_MAP[pt] end
+  end
+  hw = hw or "iPhone15,3"; osv = osv or "17.5.1"
+  _ua = string.format("[FBAN/FBIOS;FBAV/%s;FBBV/%s;FBDV/%s;FBMD/iPhone;FBSN/iOS;FBSV/%s;FBSS/3;FBID/phone;FBLC/%s;FBOP/5;FBRV/0]",
+                      FB_AV, FB_BV, hw, osv, DEV.loc)
+  return _ua
+end
+
+local function _headers(tok)
+  return {
+    ["Authorization"]           = "OAuth " .. tok,
+    ["User-Agent"]              = _get_ua(),
+    ["Content-Type"]            = "application/x-www-form-urlencoded",
+    ["X-FB-Connection-Type"]    = "WIFI",
+    ["X-FB-HTTP-Engine"]        = "Liger",
+    ["X-FB-Connection-Quality"] = "EXCELLENT",
+  }
+end
+
+local function _enc(s) return (http.escape and http.escape(tostring(s))) or tostring(s) end
+local function _form(params)
+  local t = {}
+  for k, v in pairs(params) do t[#t+1] = k .. "=" .. _enc(v) end
+  return table.concat(t, "&")
+end
+
+local function _delay()
+  if M.max_delay and M.max_delay > 0 then sys.msleep(math.random(M.min_delay, M.max_delay) * 1000) end
+end
+local function _check_cap()
+  if M.daily_cap <= 0 then return true end
+  local day = os.date("%Y%m%d")
+  local d0, n0 = (_read(CNT_FILE) or ""):match("(%d+):(%d+)")
+  n0 = tonumber(n0) or 0
+  if d0 ~= day then n0 = 0 end
+  if n0 >= M.daily_cap then return false end
+  _write(CNT_FILE, day .. ":" .. (n0 + 1))
+  return true
+end
+
+local function _parse(body)
+  if not body then return nil end
+  local b = body:gsub("%s+$", "")
+  if b == "true"  then return { success = true } end
+  if b == "false" then return { success = false } end
+  local ok, j = pcall(json.decode, body)
+  if ok and type(j) == "table" then return j end
+  return { raw = body }
+end
+
+-- tien ich: ket qua coi la thanh cong?
+function M.ok(r)
+  return type(r) == "table" and (r.success == true or r.id ~= nil)
+end
+local function _is_190(j, body)
+  if type(j) == "table" and type(j.error) == "table" and tonumber(j.error.code) == 190 then return true end
+  return body ~= nil and body:find('"code":190') ~= nil
+end
+
+-- method POST/GET/DELETE; path "/{obj}/comments"; params khong gom access_token (dung header)
+local function _call(method, path, params, _retried)
+  local tok = M.get_token(false)
+  if not tok then return nil, "no_token" end
+  if not _check_cap() then return nil, "rate_limited" end
+  _delay()
+  local url, hdr = HOST .. path, _headers(tok)
+  local body = params and _form(params) or ""
+  local code, rbody
+  if method == "POST" then code, rbody = _hpost(url, hdr, body)
+  elseif method == "DELETE" then code, rbody = _hdelete(url, hdr)
+  else
+    if body ~= "" then url = url .. "?" .. body end
+    code, rbody = _hget(url, hdr)
+  end
+  local j = _parse(rbody)
+  if _is_190(j, rbody) and not _retried then
+    M.get_token(true)
+    return _call(method, path, params, true)
+  end
+  return j, code
+end
+M.call = _call
+
+function M.comment(obj, msg) return _call("POST", "/"..obj.."/comments", { message = msg, format = "json", locale = DEV.loc }) end
+function M.reply(cmt, msg)   return _call("POST", "/"..cmt.."/comments", { message = msg, format = "json", locale = DEV.loc }) end
+function M.like(obj)         return _call("POST", "/"..obj.."/likes",     { format = "json" }) end
+function M.react(obj, t)     return _call("POST", "/"..obj.."/reactions", { type = string.upper(t), format = "json" }) end
+function M.unreact(obj)      return _call("DELETE","/"..obj.."/likes",    nil) end
+function M.share(link, msg)  return _call("POST", "/me/feed",            { link = link, message = msg or "", format = "json" }) end
+function M.post(msg)         return _call("POST", "/me/feed",            { message = msg, format = "json" }) end
+function M.del(id)           return _call("DELETE","/"..id,               nil) end
+function M.me()              return _call("GET",  "/me",                  { fields = "id,name" }) end
+
+-- alias biem cam tieng Viet
+M.EMO = { like="LIKE", tim="LOVE", yeu="LOVE", thuong="CARE", haha="HAHA", wow="WOW", buon="SAD", phanno="ANGRY" }
+
+return M
