@@ -40,16 +40,26 @@ local function _hdelete(url, headers)
   return code, rbody
 end
 
--- Token NHU NHAU tren jb va nojb (EAA first-party), chi khac NGUON lay:
+-- Token NHU NHAU tren jb va nojb (EAA first-party, payload "cookie|token"), chi khac NGUON lay:
 --   jb  : tweak FBTokenExport serve localhost:46980 (cookie|token).
---   nojb: khong co tweak -> doc file (ham getFBToken() parse .adbk/plist, dinh nghia o token.txt) hoac M.set_token thu cong.
+--   nojb: app FBTokenReader (tipa) copy "cookie|token" vao CLIPBOARD -> doc pasteboard.read().
+--   Ca 2 deu co the dua truc tiep bang M.set_token()/FARM M.TOKEN_SAN.
+local function _tok_from_payload(s)                    -- "cookie|token" -> token (phan sau |, phai bat dau EAA)
+  if type(s) ~= "string" then return nil end
+  local tok = s:gsub("%s+$", ""):match("([^|]*)$")
+  if tok and tok:find("^EAA") and #tok >= 30 then return tok end
+  return nil
+end
 local function _fetch_token()
   local code, body = _hget(TOKEN_URL)                 -- jb: tweak @46980
   if code == 200 and body then
-    local tok = body:gsub("%s+$", ""):match("([^|]*)$")
-    if tok and #tok > 20 then return tok end
+    local t = _tok_from_payload(body); if t then return t end
   end
-  if type(_G.getFBToken) == "function" then           -- nojb: doc token tu file
+  if type(pasteboard) == "table" and type(pasteboard.read) == "function" then  -- nojb: clipboard tu FBTokenReader tipa
+    local ok, s = pcall(pasteboard.read)
+    if ok then local t = _tok_from_payload(s); if t then return t end end
+  end
+  if type(_G.getFBToken) == "function" then           -- fallback: ham doc file tu che (vd token.txt)
     local ok, t = pcall(_G.getFBToken)
     if ok and type(t) == "string" and #t > 20 then return t end
   end
