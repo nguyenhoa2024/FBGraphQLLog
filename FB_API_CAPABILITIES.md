@@ -18,7 +18,7 @@ Dùng chung với helper [`fb_api_interact.lua`](./fb_api_interact.lua). Mục �
 | Like | `POST /{obj}/likes` | `true` |
 | **React 7 biểu cảm** | `POST /{obj}/reactions` + `type=LIKE\|LOVE\|CARE\|HAHA\|WOW\|SAD\|ANGRY` | `{"success":true}` (CARE=thương, LOVE=tim) |
 | Gỡ reaction/like | `DELETE /{obj}/likes` | `true` |
-| **Theo dõi (follow)** | `POST /{user_id}/subscribers` | `true` — verify `/me/subscribedto` `total_count` tăng. Gỡ: `DELETE /{id}/subscribers` |
+| **Theo dõi (follow)** | `POST /{user_id}/subscribers` | `true` nếu target **đã bật "Người theo dõi"** (public figure). Target không bật follow → lỗi `(#4302) User cannot subscribe to this profile`. Verify `/me/subscribedto` `total_count` tăng. Gỡ: `DELETE /{id}/subscribers` |
 | Đăng status | `POST /me/feed` + `message=` | `{"id"}` |
 | Share bài/link | `POST /me/feed` + `link=<url>` + `message=` | `{"id"}` |
 | **Đăng CÔNG KHAI** (để người khác share) | `POST /me/feed` + `message=` + `privacy={"value":"EVERYONE"}` | bài Công khai |
