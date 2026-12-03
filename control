@@ -1,0 +1,9 @@
+Package: com.hoaqn.fbgraphqllog
+Name: FB GraphQL Log
+Version: 1.0.0
+Architecture: iphoneos-arm64e
+Description: Hook request GraphQL trong app FB - phuc vu localhost 127.0.0.1:46981 de lay doc_id + fb_api_req_friendly_name + variables (comment/react/share...)
+Author: roothide
+Maintainer: roothide
+Section: Tweaks
+Depends: ellekit

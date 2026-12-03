@@ -1,0 +1,133 @@
+// FBGraphQLLog - inject vao com.facebook.Facebook.
+// Hook tang request (NSURLSession / NSMutableURLRequest), bat request GraphQL co
+// "fb_api_req_friendly_name" / "doc_id", luu vao buffer RAM. Phuc vu qua localhost
+// 127.0.0.1:46981: GET / -> dump cac request da bat; GET /clear -> xoa buffer.
+// Chi de LAY doc_id + variables thuc cua app (comment/react...). Khong sua gi cua app.
+#import <Foundation/Foundation.h>
+#import <UIKit/UIKit.h>
+#import <sys/socket.h>
+#import <netinet/in.h>
+#import <unistd.h>
+#import <errno.h>
+#import <string.h>
+
+static const int kPort = 46981;
+static NSMutableArray<NSString *> *gCap;
+static NSObject *gLock;
+
+static BOOL dataHasMarker(NSData *d) {
+    if (d.length == 0 || d.length > 3000000) return NO;
+    static NSData *m1, *m2;
+    if (!m1) {
+        m1 = [@"fb_api_req_friendly_name" dataUsingEncoding:NSUTF8StringEncoding];
+        m2 = [@"doc_id" dataUsingEncoding:NSUTF8StringEncoding];
+    }
+    if ([d rangeOfData:m1 options:0 range:NSMakeRange(0, d.length)].location != NSNotFound) return YES;
+    if ([d rangeOfData:m2 options:0 range:NSMakeRange(0, d.length)].location != NSNotFound) return YES;
+    return NO;
+}
+
+static void record(NSString *url, NSData *body) {
+    @try {
+        if (!body.length || !dataHasMarker(body)) return;
+        NSString *s = [[NSString alloc] initWithData:body encoding:NSUTF8StringEncoding];
+        if (!s) s = [[NSString alloc] initWithData:body encoding:NSASCIIStringEncoding];
+        if (!s.length) return;
+        if (s.length > 12000) s = [s substringToIndex:12000];
+        NSString *entry = [NSString stringWithFormat:@"==== %@\nURL: %@\n%@\n\n", [NSDate date], url ?: @"?", s];
+        @synchronized(gLock) {
+            if (!gCap) gCap = [NSMutableArray array];
+            [gCap addObject:entry];
+            while (gCap.count > 120) [gCap removeObjectAtIndex:0];
+        }
+    } @catch (__unused NSException *e) {}
+}
+
+static NSData *bodyOf(NSURLRequest *req, NSData *fromData) {
+    if (fromData.length) return fromData;
+    @try { if (req.HTTPBody.length) return req.HTTPBody; } @catch (__unused NSException *e) {}
+    return nil;
+}
+
+%hook NSURLSession
+- (NSURLSessionDataTask *)dataTaskWithRequest:(NSURLRequest *)request {
+    @try { record(request.URL.absoluteString, bodyOf(request, nil)); } @catch (__unused NSException *e) {}
+    return %orig;
+}
+- (NSURLSessionDataTask *)dataTaskWithRequest:(NSURLRequest *)request completionHandler:(void (^)(NSData *, NSURLResponse *, NSError *))ch {
+    @try { record(request.URL.absoluteString, bodyOf(request, nil)); } @catch (__unused NSException *e) {}
+    return %orig;
+}
+- (NSURLSessionUploadTask *)uploadTaskWithRequest:(NSURLRequest *)request fromData:(NSData *)bodyData {
+    @try { record(request.URL.absoluteString, bodyOf(request, bodyData)); } @catch (__unused NSException *e) {}
+    return %orig;
+}
+- (NSURLSessionUploadTask *)uploadTaskWithRequest:(NSURLRequest *)request fromData:(NSData *)bodyData completionHandler:(void (^)(NSData *, NSURLResponse *, NSError *))ch {
+    @try { record(request.URL.absoluteString, bodyOf(request, bodyData)); } @catch (__unused NSException *e) {}
+    return %orig;
+}
+%end
+
+%hook NSMutableURLRequest
+- (void)setHTTPBody:(NSData *)body {
+    @try { record(self.URL.absoluteString, body); } @catch (__unused NSException *e) {}
+    %orig;
+}
+%end
+
+static void sendResponse(int fd, int status, NSString *body) {
+    body = body ?: @"";
+    NSData *b = [body dataUsingEncoding:NSUTF8StringEncoding];
+    NSString *head = [NSString stringWithFormat:
+        @"HTTP/1.1 %d %@\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: %lu\r\nConnection: close\r\n\r\n",
+        status, (status == 200 ? @"OK" : @"Service Unavailable"), (unsigned long)b.length];
+    NSData *h = [head dataUsingEncoding:NSUTF8StringEncoding];
+    send(fd, h.bytes, h.length, 0);
+    if (b.length) send(fd, b.bytes, b.length, 0);
+}
+
+static void serverLoop(void) {
+    for (;;) {
+        int fd = socket(AF_INET, SOCK_STREAM, 0);
+        if (fd < 0) { sleep(3); continue; }
+        int yes = 1;
+        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
+        struct sockaddr_in addr; memset(&addr, 0, sizeof(addr));
+        addr.sin_family = AF_INET;
+        addr.sin_port = htons((uint16_t)kPort);
+        addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        if (bind(fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) { close(fd); sleep(3); continue; }
+        if (listen(fd, 4) < 0) { close(fd); sleep(3); continue; }
+        for (;;) {
+            int c = accept(fd, NULL, NULL);
+            if (c < 0) { if (errno == EINTR) continue; break; }
+            int on = 1; setsockopt(c, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof(on));
+            @autoreleasepool {
+                char buf[1024]; memset(buf, 0, sizeof(buf));
+                (void)recv(c, buf, sizeof(buf) - 1, 0);
+                BOOL doClear = (strstr(buf, "/clear") != NULL);
+                NSString *out;
+                @synchronized(gLock) {
+                    if (doClear) { [gCap removeAllObjects]; out = @"CLEARED\n"; }
+                    else {
+                        NSUInteger n = gCap.count;
+                        out = n ? [NSString stringWithFormat:@"captured=%lu\n\n%@", (unsigned long)n, [gCap componentsJoinedByString:@""]]
+                                : @"captured=0 (chua bat duoc request GraphQL nao)\n";
+                    }
+                }
+                sendResponse(c, 200, out);
+            }
+            close(c);
+        }
+        close(fd);
+        sleep(2);
+    }
+}
+
+%ctor {
+    @autoreleasepool {
+        gLock = [NSObject new];
+        gCap = [NSMutableArray array];
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{ serverLoop(); });
+    }
+}
