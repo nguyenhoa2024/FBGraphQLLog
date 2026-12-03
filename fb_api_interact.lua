@@ -7,7 +7,7 @@
 local M = {}
 
 local HOST       = "https://b-graph.facebook.com"
-local TOKEN_URL  = "http://127.0.0.1:46980/"
+local TOKEN_URLS = { "http://127.0.0.1:46980/", "http://127.0.0.1:46981/" }  -- jb tweak FBTokenExport (text) / nojb tipa FBTokenReader (JSON)
 local VS_URL     = "http://127.0.0.1:8080/"
 local CNT_FILE   = "/var/mobile/Media/1ferver/lua/scripts/fb_api_count.txt"
 local TIMEOUT    = 15
@@ -40,22 +40,27 @@ local function _hdelete(url, headers)
   return code, rbody
 end
 
--- Token NHU NHAU tren jb va nojb (EAA first-party, payload "cookie|token"), chi khac NGUON lay:
---   jb  : tweak FBTokenExport serve localhost:46980 (cookie|token).
---   nojb: app FBTokenReader (tipa) copy "cookie|token" vao CLIPBOARD -> doc pasteboard.read().
---   Ca 2 deu co the dua truc tiep bang M.set_token()/FARM M.TOKEN_SAN.
-local function _tok_from_payload(s)                    -- "cookie|token" -> token (phan sau |, phai bat dau EAA)
+-- Token NHU NHAU tren jb va nojb (EAA first-party, payload "cookie|token"), chi khac NGUON serve:
+--   jb  : tweak FBTokenExport serve 127.0.0.1:46980 (text "cookie|token").
+--   nojb: app  FBTokenReader  serve 127.0.0.1:46981 (JSON {cookie,token,all_cookie_token}; keepalive audio -> song khi XXTouch foreground).
+--   Ca 2 deu HTTP localhost -> lua giong het. Fallback: clipboard (pasteboard.read) / M.set_token()/FARM M.TOKEN_SAN.
+local function _tok_from_payload(s)                    -- text "cookie|token" HOAC JSON -> token (bat dau EAA)
   if type(s) ~= "string" then return nil end
-  local tok = s:gsub("%s+$", ""):match("([^|]*)$")
+  local tok = s:gsub("%s+$", ""):match("([^|]*)$")     -- text: phan sau dau |
+  if not (tok and tok:find("^EAA")) then               -- JSON: all_cookie_token="cookie|token" hoac "token":"EAA..."
+    tok = s:match('"all_cookie_token"%s*:%s*"[^"]*|([^"]*)"') or s:match('"token"%s*:%s*"(EAA[^"]*)"')
+  end
   if tok and tok:find("^EAA") and #tok >= 30 then return tok end
   return nil
 end
 local function _fetch_token()
-  local code, body = _hget(TOKEN_URL)                 -- jb: tweak @46980
-  if code == 200 and body then
-    local t = _tok_from_payload(body); if t then return t end
+  for _, url in ipairs(TOKEN_URLS) do                  -- jb 46980 (text) / nojb 46981 (JSON)
+    local code, body = _hget(url)
+    if code == 200 and body then
+      local t = _tok_from_payload(body); if t then return t end
+    end
   end
-  if type(pasteboard) == "table" and type(pasteboard.read) == "function" then  -- nojb: clipboard tu FBTokenReader tipa
+  if type(pasteboard) == "table" and type(pasteboard.read) == "function" then  -- nojb fallback: clipboard tu FBTokenReader
     local ok, s = pcall(pasteboard.read)
     if ok then local t = _tok_from_payload(s); if t then return t end end
   end
@@ -66,7 +71,7 @@ local function _fetch_token()
   return nil
 end
 
--- Moi lan CHAY lay token tu 46980 (= acc dang login hien tai), cache trong 1 lan chay,
+-- Moi lan CHAY lay token tu 46980/46981 (= acc dang login hien tai), cache trong 1 lan chay,
 -- chi refresh khi loi 190. Khong luu file -> doi acc la tu dong khop acc moi.
 function M.get_token(force)
   if (not force) and _token then return _token end
