@@ -59,6 +59,13 @@ function M.get_token(force)
   return _token
 end
 
+-- Token da co san (vd tu acc line / buoc login) -> set vao, khoi GET lai 46980.
+-- get_token/_call se dung token nay (chi refresh khi loi 190).
+function M.set_token(t)
+  if type(t) == "string" and #t > 20 then _token = t; return true end
+  return false
+end
+
 -- marketing name -> hardware identifier cho UA (bo sung them tuy fleet)
 local MODEL_MAP = {
   ["iPhone 17 Pro Max"]="iPhone18,2", ["iPhone 17 Pro"]="iPhone18,1", ["iPhone 17"]="iPhone18,3",
@@ -184,6 +191,80 @@ function M.share(link, msg)  return _call("POST", "/me/feed",            { link 
 function M.post(msg)         return _call("POST", "/me/feed",            { message = msg, format = "json" }) end
 function M.del(id)           return _call("DELETE","/"..id,               nil) end
 function M.me()              return _call("GET",  "/me",                  { fields = "id,name" }) end
+
+-- ===== DOC (read) =====
+function M.get(id, fields)  return _call("GET", "/" .. id, fields and { fields = fields } or nil) end
+function M.views(id)        return _call("GET", "/v19.0/" .. id, { fields = "id,permalink_url,length,views" }) end
+
+-- ===== FOLLOW / BO FOLLOW (chi an khi target bat "Nguoi theo doi") =====
+function M.follow(id)    return _call("POST",  "/" .. id .. "/subscribers", { format = "json" }) end
+function M.unfollow(id)  return _call("DELETE","/" .. id .. "/subscribers", nil) end
+
+-- ===== REPLY / REACT COMMENT (cung endpoint, truyen comment id) =====
+function M.react_cmt(cmt, t) return M.react(cmt, t) end
+
+-- Reaction SET DUOC qua REST /reactions (do LIVE 2026-12-03, object non-group):
+--   6 co dien LIKE/LOVE/WOW/HAHA/SAD/ANGRY -> thay doi viewer_reaction dung type.
+-- CARE/THANKFUL/PRIDE/FIRE/HUNDRED: nam trong enum hop le nhung set -> "(#200) Permissions error" => CHI lam duoc qua GUI.
+-- GROUP post: ca edge /reactions bi chan ("Unsupported post request"); chi /likes (composite gid_pid) an (plain like).
+M.REACT_REST = { LIKE=true, LOVE=true, WOW=true, HAHA=true, SAD=true, ANGRY=true }
+
+-- object con song/ truy cap duoc khong? GET BARE id (group tra composite). true=song, false=chet.
+function M.alive(id)
+  local r = M.get(id, "id")
+  return type(r) == "table" and r.id ~= nil
+end
+
+-- ===== UPLOAD ANH =====
+-- src: url cong khai (FB tu fetch) | bytes jpeg (multipart) | {url=}/{data=}. Tra {id=photo_id}.
+local function _norm_src(src)
+  if type(src) == "table" then return src end
+  if type(src) == "string" then
+    if src:match("^https?://") then return { url = src } else return { data = src } end
+  end
+  return nil
+end
+local function _upload_photo(src, published, caption)
+  local s = _norm_src(src)
+  if not s then return { raw = "no_image" } end
+  local tok = M.get_token(false)
+  if not tok then return { raw = "no_token" } end
+  local params = { published = published and "true" or "false" }
+  if caption and caption ~= "" then params.caption = caption end
+  if s.url then
+    params.url = s.url
+    return (_call("POST", "/me/photos", params))
+  end
+  local q = {}
+  for k, v in pairs(params) do q[#q + 1] = k .. "=" .. _enc(v) end
+  local bd = "----FBAPI" .. tostring(os.time()) .. tostring(math.random(1000, 9999))
+  local body = "--" .. bd .. "\r\n"
+    .. 'Content-Disposition: form-data; name="source"; filename="a.jpg"\r\n'
+    .. "Content-Type: image/jpeg\r\n\r\n" .. s.data .. "\r\n--" .. bd .. "--\r\n"
+  local hdr = _headers(tok)
+  hdr["Content-Type"] = "multipart/form-data; boundary=" .. bd
+  _delay()
+  local code, rbody = _hpost(HOST .. "/me/photos?" .. table.concat(q, "&"), hdr, body)
+  return _parse(rbody), code
+end
+M.upload_photo = _upload_photo
+
+-- Set avatar + caption (upload unpublished -> /me/picture)
+function M.avatar(src, caption)
+  local r = _upload_photo(src, false)
+  local pid = type(r) == "table" and r.id
+  if not pid then return r end
+  return _call("POST", "/me/picture", { photo = pid, caption = caption or "", format = "json" })
+end
+
+-- Dang anh len feed + caption (upload unpublished -> /me/feed attached_media). 1 anh.
+function M.photo(src, caption)
+  local r = _upload_photo(src, false)
+  local pid = type(r) == "table" and r.id
+  if not pid then return r end
+  return _call("POST", "/me/feed",
+    { message = caption or "", ["attached_media[0]"] = '{"media_fbid":"' .. pid .. '"}', format = "json" })
+end
 
 -- alias biem cam tieng Viet
 M.EMO = { like="LIKE", tim="LOVE", yeu="LOVE", thuong="CARE", haha="HAHA", wow="WOW", buon="SAD", phanno="ANGRY" }
