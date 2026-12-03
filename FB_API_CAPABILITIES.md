@@ -35,6 +35,7 @@ Dùng chung với helper [`fb_api_interact.lua`](./fb_api_interact.lua). Mục �
 | Publish ảnh `/me/photos?published=true` | luôn `code 1 "unknown error"` (url + file đều lỗi). → publish bằng **attached_media** (ở trên) |
 | **View / watch reel** | view = telemetry lúc app phát, **không có edge REST**; deep-link `fb://reel/{id}` rơi về home feed (FB chặn). → view thật chỉ qua app phát video |
 | **Up Story (user)** | `POST /me/photo_stories` / `/me/stories` → **Unsupported** (edge story chỉ cho **Page**, không cho user); `GET /me/stories` nonexisting. → `FBStoryCreateMutation`/`FBStoryMutation` (GraphQL) hoặc **GUI** "Tạo tin" |
+| **Lấy id reel đang xem** | **KHÔNG có API** (FB không có edge "đang xem"; reel fetch đi native QUIC). Chỉ có mẹo GUI copy-link (không phải API) → bỏ qua |
 | **Theo dõi (follow)** người khác | REST `/subscribers` **deprecated** (`code 12`). → `FBActorSubscribeCoreMutation` (GraphQL) / **GUI** tap "Theo dõi" |
 | **Kết bạn** | REST `/friends` đã gỡ (chỉ chạy giữa test-user). → GraphQL mutation / **GUI** |
 | Poke | deprecated |
