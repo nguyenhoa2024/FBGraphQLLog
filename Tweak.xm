@@ -54,6 +54,33 @@ static id hookedInit(id self, SEL _cmd, NSString *path, id params, NSString *htt
     return ((id (*)(id, SEL, NSString *, id, NSString *, NSString *, id))gOrigInit)(self, _cmd, path, params, httpMethod, fn, callerClass);
 }
 
+// Log GraphQL query o tang dung query (name + variables), TRUOC Tigon/QUIC.
+static void recordQuery(NSString *name, long opType, id params) {
+    @try {
+        NSMutableString *s = [NSMutableString string];
+        [s appendFormat:@"queryName=%@  opType=%ld\n", name ?: @"?", opType];
+        if ([params isKindOfClass:[NSDictionary class]]) {
+            for (id k in (NSDictionary *)params) {
+                id v = ((NSDictionary *)params)[k];
+                NSString *vs = [v isKindOfClass:[NSString class]] ? v : [v description];
+                if (vs.length > 8000) vs = [vs substringToIndex:8000];
+                [s appendFormat:@"  %@ = %@\n", k, vs];
+            }
+        } else if (params) {
+            NSString *vs = [params description];
+            if (vs.length > 8000) vs = [vs substringToIndex:8000];
+            [s appendFormat:@"  params = %@\n", vs];
+        }
+        addEntry([NSString stringWithFormat:@"==== %@ [GQL]\n%@\n", [NSDate date], s]);
+    } @catch (__unused NSException *e) {}
+}
+
+static IMP gOrigQuery = NULL;
+static id hookedQuery(id self, SEL _cmd, NSString *name, long opType, id nameHash, id params) {
+    recordQuery(name, opType, params);
+    return ((id (*)(id, SEL, NSString *, long, id, id))gOrigQuery)(self, _cmd, name, opType, nameHash, params);
+}
+
 static BOOL dataHasMarker(NSData *d) {
     if (d.length == 0 || d.length > 3000000) return NO;
     static NSData *m1, *m2;
@@ -173,6 +200,22 @@ static void serverLoop(void) {
                 if (!m) continue;
                 gOrigInit = method_getImplementation(m);
                 method_setImplementation(m, (IMP)hookedInit);
+                break;
+            }
+        } @catch (__unused NSException *e) {}
+        // Hook base init cua GraphQL query (bat qua subclass -> catch tat ca)
+        @try {
+            SEL qsel = NSSelectorFromString(@"initWithQueryName:operationType:nameHash:parameters:");
+            const char *qc[] = { "FBCommentCreateMutation", "FBActorSubscribeCoreMutation",
+                                 "FBGraphQLQueryBuilder", "FBGraphQLQuery", "FBGraphRequest",
+                                 "FBRequest", "FBGraphQLRequest", NULL };
+            for (int i = 0; qc[i]; i++) {
+                Class c = objc_getClass(qc[i]);
+                if (!c) continue;
+                Method m = class_getInstanceMethod(c, qsel);
+                if (!m) continue;
+                gOrigQuery = method_getImplementation(m);
+                method_setImplementation(m, (IMP)hookedQuery);
                 break;
             }
         } @catch (__unused NSException *e) {}
