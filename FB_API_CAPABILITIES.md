@@ -1,10 +1,10 @@
 # FB Graph API — khả năng tương tác (token first-party EAAAAA)
 
-Tổng hợp test LIVE trên app FB 588.1.0 (iOS), token lấy ở localhost **46980** (tweak FBTokenExport).
+Tổng hợp test LIVE trên app FB (iOS), token lấy ở **FarmKit `127.0.0.1:9090`** (JSON `{cookie,token,all_cookie_token}`). (Port cũ 46980/FBTokenExport đã bỏ.)
 Dùng chung với helper [`fb_api_interact.lua`](./fb_api_interact.lua). Mục đích: khỏi phải dò lại.
 
 ## Setup chung
-- **Token:** `GET http://127.0.0.1:46980/` → body `cookie|token`, token = phần sau dấu `|` cuối (EAAAAA..., ~245 ký tự). Mỗi lần chạy tự lấy lại = acc đang login; cache trong 1 run, refresh khi lỗi **190**.
+- **Token:** `GET http://127.0.0.1:9090/` (FarmKit) → JSON `{cookie,token,all_cookie_token}`, lấy field `token` (EAA..., ~247 ký tự). Mỗi lần chạy tự lấy lại = acc đang login; cache trong 1 run, refresh khi lỗi **190**.
 - **Host:** `https://b-graph.facebook.com` (app dùng); thêm `/v19.0/` khi cần nested field / `views`.
 - **Header app-like:** `Authorization: OAuth <token>` + `User-Agent: [FBAN/FBIOS;FBAV/588.1.0.66.71;FBBV/1119078847;FBDV/<HWMachine>;FBMD/iPhone;FBSN/iOS;FBSV/<OSVersion>;FBSS/3;FBID/phone;FBLC/<locale>;FBOP/5;FBRV/0]` (HWMachine/OSVersion/locale lấy live từ VietSpoof để trùng acc) + `X-FB-Connection-Type: WIFI`, `X-FB-HTTP-Engine: Liger`.
 
@@ -15,8 +15,9 @@ Dùng chung với helper [`fb_api_interact.lua`](./fb_api_interact.lua). Mục �
 | Quyền token | `GET /me/permissions` | full legacy: publish_stream, manage_friendlists, photo_upload, status_update... |
 | Comment | `POST /{obj}/comments` + `message=` | `{"id":"..."}` |
 | Reply comment | `POST /{comment_id}/comments` + `message=` | `{"id"}` |
+| **Sửa comment** | `POST /{comment_id}` + `message=` | `true`, đọc lại `message` đã đổi (LIVE 2026-12-31). Khác reply (reply tạo con). Wrapper `M.edit_comment`. |
 | Like | `POST /{obj}/likes` | `true` |
-| **React 7 biểu cảm** | `POST /{obj}/reactions` + `type=LIKE\|LOVE\|CARE\|HAHA\|WOW\|SAD\|ANGRY` | `{"success":true}` (CARE=thương, LOVE=tim) |
+| **React (trên POST)** | `POST /{obj}/reactions` + `type=` | 6 cổ điển LIKE/LOVE/HAHA/WOW/SAD/ANGRY → `true`, `viewer_reaction` đổi đúng type (LIVE 2026-12-31). **CARE → `true` trên object self/page** (LIVE 2026-12-31: viewer=CARE, typecount=1) nhưng `#200` trên group/object khác (2026-12-03) ⇒ **tuỳ object**. THANKFUL/PRIDE/FIRE/HUNDRED → `#200` (chỉ GUI). React trên **COMMENT** → `#100` (REST không hỗ trợ, cần GraphQL). |
 | Gỡ reaction/like | `DELETE /{obj}/likes` | `true` |
 | **Theo dõi (follow)** | `POST /{user_id}/subscribers` | `true` nếu target **đã bật "Người theo dõi"** (public figure). Target không bật follow → lỗi `(#4302) User cannot subscribe to this profile`. Verify `/me/subscribedto` `total_count` tăng. Gỡ: `DELETE /{id}/subscribers` |
 | Đăng status | `POST /me/feed` + `message=` | `{"id"}` |
