@@ -1,4 +1,16 @@
 ## 1.0.12 - 2026-12-31
+- sniffer v1.0.12: hook FBGraphQLQuery (the real hot path), gated by gLogAll
+
+Feed browsing with /logall produced zero FBGraphQLRequest hits, so requests are
+not built via initWithQuery. The real construction path is FBGraphQLQuery
+initWithParameters:configuration:initInfo: (it fired so often it crashed 1.0.7).
+Re-add that hook plus initWithQueryName:, gated behind gLogAll so it is inert at
+launch and only works during the create-page window. Read doc_id out of the
+configuration object plus queryName and variables.
+
+Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
+
+## 1.0.12 - 2026-12-31
 - Phát hiện: FBGraphQLRequest.initWithQuery KHÔNG kích hoạt (feed logall = 0). Đường nóng thật là FBGraphQLQuery
 - Re-add hook FBGraphQLQuery initWithParameters:configuration:initInfo: + initWithQueryName: — GATE bằng gLogAll (OFF lúc launch → không crash; ON khi tạo page)
 - Đọc doc_id từ configuration (documentID/persistIDHash/persistedQueryIdentifier...) + queryName + variables + cfgClass
