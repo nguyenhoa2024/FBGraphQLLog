@@ -1,4 +1,15 @@
 ## 1.0.10 - 2026-12-31
+- sniffer v1.0.10: fix launch crash — drop FBGraphQLQuery hook, keep arg-filtered request hook
+
+v1.0.7-1.0.9 crashed FB on launch: the FBGraphQLQuery hook called valueForKey (KVC)
+on every query during FB's high-frequency startup. Verified by disabling the dylib
+(FB launches clean). Keep only FBGraphQLRequest initWithQuery:queryName:callerClass:,
+filter cheaply on the queryName NSString argument (no KVC on the hot path), and read
+queryID/parameters only for page-creation candidates.
+
+Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
+
+## 1.0.10 - 2026-12-31
 - FIX CRASH launch: bỏ hook FBGraphQLQuery (gọi valueForKey/KVC mỗi query lúc FB khởi động → crash, FB không mở được)
 - Giữ DUY NHẤT hook FBGraphQLRequest initWithQuery:queryName:callerClass:
 - Lọc rẻ bằng THAM SỐ queryName (NSString arg) — không KVC trên đường nóng; chỉ đọc queryID/parameters cho ứng viên tạo-page
