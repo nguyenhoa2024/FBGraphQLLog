@@ -1,4 +1,14 @@
 ## 1.0.6 - 2026-12-31
+- sniffer v1.0.6: safe discovery endpoints /names and /m?c= (drop crashing /classes)
+
+Full class enumeration with class_copyMethodList crashed FB with an uncatchable
+signal. Replace with /names (class_getName-only enumeration, filtered) and
+/m?c=<Class> (single named class via objc_getClass) so we can locate the exact
+GraphQL service class + mutation selector without crashing the app.
+
+Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
+
+## 1.0.6 - 2026-12-31
 - sniffer: BỎ /classes (full method-enum làm CRASH FB - signal không @try bắt được)
 - Thêm /names: chỉ liệt kê TÊN class khớp filter (graphql+service/pando/tigon) — an toàn, chỉ class_getName
 - Thêm /m?c=<Class>: dump selector của ĐÚNG 1 class theo tên (objc_getClass, không enum toàn bộ)
