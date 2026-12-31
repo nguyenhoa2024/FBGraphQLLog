@@ -1,3 +1,13 @@
+## 1.0.7 - 2026-12-31
+- sniffer: HOOK ĐÚNG pipeline GraphQL thật (phát hiện qua /m?c=)
+- FBGraphQLService/Tigon/Pando KHÔNG tồn tại → hook cũ vô hiệu hoàn toàn
+- Hook FBGraphQLRequest initWithQuery:queryName:callerClass: → đọc -queryID (DOC_ID) + query
+- Hook FBGraphQLQuery initWithParameters:configuration:initInfo: (đường persisted-query hiện đại) + initWithQueryName:
+- introspectGQL(): thêm key queryID/parameters/operationType/configuration/friendlyName → lấy doc_id+variables
+- Mục tiêu: bắt mutation TẠO PAGE (đi qua Tigon native, trước giờ bỏ sót)
+
+Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
+
 ## 1.0.6 - 2026-12-31
 - sniffer v1.0.6: safe discovery endpoints /names and /m?c= (drop crashing /classes)
 

@@ -142,8 +142,10 @@ static NSString *introspectGQL(id obj) {
     if (!obj) return nil;
     NSMutableString *s = [NSMutableString string];
     static NSArray *keys;
-    if (!keys) keys = @[@"queryName",@"operationName",@"docID",@"clientDocID",@"persistedQueryID",
-                        @"variables",@"queryParameters",@"serializedVariables",@"params",@"inputData",@"input"];
+    if (!keys) keys = @[@"queryID",@"queryName",@"operationName",@"operationType",@"nameHash",
+                        @"docID",@"clientDocID",@"persistedQueryID",@"friendlyName",@"analyticsName",@"requestName",
+                        @"variables",@"queryParameters",@"serializedVariables",@"params",@"parameters",
+                        @"inputData",@"input",@"query",@"configuration"];
     for (NSString *k in keys) {
         @try {
             id v = [obj valueForKey:k];
@@ -183,15 +185,33 @@ static void recordObj(NSString *tag, id obj) {
     } @catch (__unused NSException *e) {}
 }
 
-%hook FBGraphQLService
-- (id)fetchQuery:(id)q { @try { recordObj(@"fetchQuery", q); } @catch (__unused NSException *e) {} return %orig; }
-- (id)performMutationWithInput:(id)input session:(id)sess suppressNewsFeed:(BOOL)b { @try { recordObj(@"mutationInput", input); } @catch (__unused NSException *e) {} return %orig; }
+// Class service (FBGraphQLService/Tigon/Pando) KHONG ton tai -> cac hook cu vo hieu.
+// Pipeline THUC: FBGraphQLRequest (co -queryID = doc_id) boc FBGraphQLQuery (co -queryName + -parameters = variables).
+// Hook init cua REQUEST -> bat moi GraphQL (ke ca MUTATION tao page) du di qua Tigon/Pando native.
+%hook FBGraphQLRequest
+- (id)initWithQuery:(id)query queryName:(id)qn callerClass:(id)cc {
+    id r = %orig;
+    @try {
+        recordObj(@"GQLRequest", r ?: self);
+        if (query) recordObj(@"GQLRequest.query", query);
+    } @catch (__unused NSException *e) {}
+    return r;
+}
 %end
-%hook FBTigonGraphQLService
-- (id)fetchQuery:(id)q { @try { recordObj(@"fetchQuery.tigon", q); } @catch (__unused NSException *e) {} return %orig; }
-%end
-%hook FBPandoGraphQLService
-- (id)fetchQuery:(id)q { @try { recordObj(@"fetchQuery.pando", q); } @catch (__unused NSException *e) {} return %orig; }
+%hook FBGraphQLQuery
+- (id)initWithQueryName:(id)qn operationType:(long)op nameHash:(id)nh parameters:(id)p {
+    id r = %orig;
+    @try { recordObj(@"GQLQuery.named", r ?: self); } @catch (__unused NSException *e) {}
+    return r;
+}
+- (id)initWithParameters:(id)p configuration:(id)cfg initInfo:(id)ii {
+    id r = %orig;
+    @try {
+        recordObj(@"GQLQuery.cfg", r ?: self);
+        if (cfg) recordObj(@"GQLQuery.config", cfg);
+    } @catch (__unused NSException *e) {}
+    return r;
+}
 %end
 
 // ===== Runtime discovery (AN TOAN) =====
