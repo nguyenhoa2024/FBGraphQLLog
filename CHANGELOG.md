@@ -1,3 +1,10 @@
+## 1.0.5 - 2026-12-31
+- sniffer: thêm endpoint GET /classes — dump runtime tên class + selector (mutation/fetch/query/perform) của mọi class GraphQL service/Pando/Tigon
+- Mục đích: tìm ĐÚNG class+selector FB dùng để bắn mutation TẠO PAGE (hook 1.0.4 không bắt được → nghi tên class đoán sai, %hook vô hiệu)
+- Không đổi hành vi app; chỉ phục vụ soi runtime qua 127.0.0.1:46981/classes
+
+Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
+
 ## 1.0.4 - 2026-12-31
 - sniffer: hook GraphQL SERVICE layer (Tigon/Pando) để bắt mutation không qua NSURLSession
 
