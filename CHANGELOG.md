@@ -1,12 +1,11 @@
-## 1.0.15 - 2026-12-31
-- fix: move gLogAll declaration before NSMutableURLRequest hook (forward ref)
-
-Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
+## 1.0.16 - 2026-12-31
+- BỎ HOÀN TOÀN FBGraphQLQuery hook (cả %hook init lẫn queryName getter đều crash FB)
+- Giữ NSMutableURLRequest logall: bắt MỌI body tới graph.facebook.com (Tigon?)
+- Giữ FBGraphQLRequest + NSURLSession + ctor swizzle hooks
 
 ## 1.0.14 - 2026-12-31
 - BỎ %hook FBGraphQLQuery (crash FB khi swizzle init)
 - Thay bằng manual swizzle queryName getter trong %ctor → an toàn
-- gLogAll + candidate name → đọc configuration.documentID + parameters
 - NSMutableURLRequest logall: bắt MỌI body tới graph.facebook.com
 
 ## 1.0.13 - 2026-12-31

@@ -202,22 +202,8 @@ static void logGQLReq(id self, id r, id query, NSString *name, NSString *via) {
     return r;
 }
 %end
-// FBGraphQLQuery: %hook init CRASH FB (swizzle loi signature). Thay bang manual swizzle
-// GETTER queryName trong %ctor -> an toan. Chi doc khi gLogAll=ON + candidate name.
-static IMP gOrigQName = NULL;
-static id hookedQName(id self, SEL _cmd) {
-    id r = ((id (*)(id, SEL))gOrigQName)(self, _cmd);
-    if (gLogAll && r) @try {
-        NSString *name = [r isKindOfClass:[NSString class]] ? (NSString *)r : nil;
-        if (name && isCandidateName(name)) {
-            NSString *docid=@"?", *vars=@"-";
-            @try { id cfg=[self valueForKey:@"configuration"]; id d=[cfg valueForKey:@"documentID"]; if(d) docid=lite(d,200); } @catch(__unused NSException *e){}
-            @try { vars=lite([self valueForKey:@"parameters"],12000); } @catch(__unused NSException *e){}
-            addEntry([NSString stringWithFormat:@"==== %@ [QN*]\nqueryName=%@\ndocID=%@\nvariables=%@\n\n",[NSDate date],name,docid,vars]);
-        }
-    } @catch (__unused NSException *e) {}
-    return r;
-}
+// FBGraphQLQuery: %hook init VA queryName getter swizzle DEU crash FB.
+// Bo hoan toan. Chi dung NSMutableURLRequest + FBGraphQLRequest hook.
 
 // ===== Runtime discovery (AN TOAN) =====
 // /names: chi liet ke TEN class khop filter (chi goi class_getName -> rui ro thap, KHONG enum method).
@@ -367,15 +353,6 @@ static void serverLoop(void) {
                 gOrigQuery = method_getImplementation(m);
                 method_setImplementation(m, (IMP)hookedQuery);
                 break;
-            }
-        } @catch (__unused NSException *e) {}
-        // Hook FBGraphQLQuery.queryName getter (an toan, ko crash nhu %hook init)
-        @try {
-            Class qcls = objc_getClass("FBGraphQLQuery");
-            if (qcls) {
-                SEL qnsel = NSSelectorFromString(@"queryName");
-                Method qnm = class_getInstanceMethod(qcls, qnsel);
-                if (qnm) { gOrigQName = method_getImplementation(qnm); method_setImplementation(qnm, (IMP)hookedQName); }
             }
         } @catch (__unused NSException *e) {}
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{ serverLoop(); });
