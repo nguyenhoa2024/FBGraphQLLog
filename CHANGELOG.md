@@ -1,3 +1,11 @@
+## 1.0.9 - 2026-12-31
+- fix build: remove now-unused recordObj/introspectGQL (-Werror unused-function)
+
+The filtered GraphQL hook no longer calls recordObj (and thus introspectGQL),
+so both were dead and tripped -Wunused-function/-Werror. Delete them.
+
+Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
+
 ## 1.0.8 - 2026-12-31
 - sniffer: LỌC theo tên query trong hook (page/creat/profileplus/compose) — chỉ làm việc nặng với ứng viên tạo-page
 - Bỏ introspectGQL nặng trên đường GraphQL request (gây crash do volume feed + watchdog ở 1.0.7)
