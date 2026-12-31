@@ -1,3 +1,11 @@
+## 1.0.10 - 2026-12-31
+- FIX CRASH launch: bỏ hook FBGraphQLQuery (gọi valueForKey/KVC mỗi query lúc FB khởi động → crash, FB không mở được)
+- Giữ DUY NHẤT hook FBGraphQLRequest initWithQuery:queryName:callerClass:
+- Lọc rẻ bằng THAM SỐ queryName (NSString arg) — không KVC trên đường nóng; chỉ đọc queryID/parameters cho ứng viên tạo-page
+- Xác nhận: tắt dylib thì FB mở bình thường → đúng là hook cũ gây crash
+
+Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
+
 ## 1.0.9 - 2026-12-31
 - fix build: remove now-unused recordObj/introspectGQL (-Werror unused-function)
 

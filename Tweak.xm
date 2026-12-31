@@ -138,14 +138,10 @@ static NSData *bodyOf(NSURLRequest *req, NSData *fromData) {
 
 // ===== Tang GraphQL request (bat mutation TAO PAGE di qua Tigon/Pando native) =====
 
-// Class service (FBGraphQLService/Tigon/Pando) KHONG ton tai -> cac hook cu vo hieu.
-// Pipeline THUC: FBGraphQLRequest (co -queryID = doc_id) boc FBGraphQLQuery (co -queryName + -parameters = variables).
-// LOC theo ten query de CHI lam viec nang voi ung vien tao-page (tranh crash do volume feed + watchdog).
-static NSString *gqlName(id query, id qnArg) {
-    if ([qnArg isKindOfClass:[NSString class]]) return qnArg;
-    @try { id n = [query valueForKey:@"queryName"]; if ([n isKindOfClass:[NSString class]]) return n; } @catch (__unused NSException *e) {}
-    return nil;
-}
+// Class service (FBGraphQLService/Tigon/Pando) KHONG ton tai. Pipeline THUC:
+// FBGraphQLRequest (co -queryID = doc_id) boc FBGraphQLQuery (co -parameters = variables).
+// CHI hook FBGraphQLRequest init. LOC bang THAM SO queryName (NSString arg truyen vao) -> KHONG
+// goi KVC o duong nong. Hook FBGraphQLQuery (goi valueForKey moi query luc launch) lam CRASH FB -> da bo.
 static BOOL isCandidateName(NSString *name) {
     if (!name.length) return NO;
     NSString *l = name.lowercaseString;
@@ -165,8 +161,9 @@ static NSString *lite(id v, NSUInteger cap) {
 - (id)initWithQuery:(id)query queryName:(id)qn callerClass:(id)cc {
     id r = %orig;
     @try {
-        NSString *name = gqlName(query, qn);
-        if (isCandidateName(name)) {
+        // LOC re: chi dung tham so qn (NSString) — khong KVC tren duong nong luc launch.
+        NSString *name = [qn isKindOfClass:[NSString class]] ? (NSString *)qn : nil;
+        if (name && isCandidateName(name)) {
             id obj = r ?: self;
             NSString *docid=@"?", *params=@"?", *optype=@"?";
             @try { docid  = lite([obj valueForKey:@"queryID"], 400); } @catch (__unused NSException *e) {}
@@ -174,22 +171,6 @@ static NSString *lite(id v, NSUInteger cap) {
             @try { optype = lite([query valueForKey:@"operationType"], 40); } @catch (__unused NSException *e) {}
             addEntry([NSString stringWithFormat:@"==== %@ [GQLREQ]\nqueryName=%@\ndocID=%@\nopType=%@\nvariables=%@\n\n",
                       [NSDate date], name, docid, optype, params]);
-        }
-    } @catch (__unused NSException *e) {}
-    return r;
-}
-%end
-%hook FBGraphQLQuery
-- (id)initWithParameters:(id)p configuration:(id)cfg initInfo:(id)ii {
-    id r = %orig;
-    @try {
-        NSString *name = gqlName(r ?: self, nil);
-        if (isCandidateName(name)) {
-            NSString *docid=@"?";
-            @try { docid = lite([cfg valueForKey:@"documentID"], 400); } @catch (__unused NSException *e) {}
-            if ([docid isEqualToString:@"nil"] || [docid isEqualToString:@"?"]) { @try { docid = lite([cfg valueForKey:@"persistIDHash"], 400); } @catch (__unused NSException *e) {} }
-            addEntry([NSString stringWithFormat:@"==== %@ [GQLQ]\nqueryName=%@\ncfgClass=%@\ncfgDocID=%@\nvariables=%@\n\n",
-                      [NSDate date], name, cfg ? NSStringFromClass(object_getClass(cfg)) : @"nil", docid, lite(p, 12000)]);
         }
     } @catch (__unused NSException *e) {}
     return r;
