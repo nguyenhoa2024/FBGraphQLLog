@@ -136,54 +136,7 @@ static NSData *bodyOf(NSURLRequest *req, NSData *fromData) {
 }
 %end
 
-// ===== Tang GraphQL SERVICE (Tigon/Pando) — bat mutation KHONG qua NSURLSession (vd TAO PAGE) =====
-// Introspect object op qua KVC + quet property (doc/query/variable) -> lay docID + variables du class gi.
-static NSString *introspectGQL(id obj) {
-    if (!obj) return nil;
-    NSMutableString *s = [NSMutableString string];
-    static NSArray *keys;
-    if (!keys) keys = @[@"queryID",@"queryName",@"operationName",@"operationType",@"nameHash",
-                        @"docID",@"clientDocID",@"persistedQueryID",@"friendlyName",@"analyticsName",@"requestName",
-                        @"variables",@"queryParameters",@"serializedVariables",@"params",@"parameters",
-                        @"inputData",@"input",@"query",@"configuration"];
-    for (NSString *k in keys) {
-        @try {
-            id v = [obj valueForKey:k];
-            if (v) {
-                NSString *vs = [v isKindOfClass:[NSString class]] ? v : [v description];
-                if (vs.length > 8000) vs = [vs substringToIndex:8000];
-                [s appendFormat:@"  %@ = %@\n", k, vs];
-            }
-        } @catch (__unused NSException *e) {}
-    }
-    @try {
-        unsigned int n = 0; objc_property_t *pl = class_copyPropertyList(object_getClass(obj), &n);
-        for (unsigned int i = 0; i < n; i++) {
-            NSString *name = [NSString stringWithUTF8String:property_getName(pl[i])];
-            NSString *low = name.lowercaseString;
-            if ([low containsString:@"doc"] || [low containsString:@"quer"] || [low containsString:@"variabl"] ||
-                [low containsString:@"friendly"] || [low containsString:@"mutation"] || [low containsString:@"param"]) {
-                @try {
-                    id v = [obj valueForKey:name];
-                    if (v) {
-                        NSString *vs = [v isKindOfClass:[NSString class]] ? v : [v description];
-                        if (vs.length > 4000) vs = [vs substringToIndex:4000];
-                        [s appendFormat:@"  [p]%@ = %@\n", name, vs];
-                    }
-                } @catch (__unused NSException *e) {}
-            }
-        }
-        if (pl) free(pl);
-    } @catch (__unused NSException *e) {}
-    return s.length ? s : nil;
-}
-static void recordObj(NSString *tag, id obj) {
-    @try {
-        NSString *info = introspectGQL(obj);
-        NSString *cls = obj ? NSStringFromClass(object_getClass(obj)) : @"nil";
-        addEntry([NSString stringWithFormat:@"==== %@ [%@] class=%@\n%@\n", [NSDate date], tag, cls, info ?: @"(no gql props)"]);
-    } @catch (__unused NSException *e) {}
-}
+// ===== Tang GraphQL request (bat mutation TAO PAGE di qua Tigon/Pando native) =====
 
 // Class service (FBGraphQLService/Tigon/Pando) KHONG ton tai -> cac hook cu vo hieu.
 // Pipeline THUC: FBGraphQLRequest (co -queryID = doc_id) boc FBGraphQLQuery (co -queryName + -parameters = variables).
