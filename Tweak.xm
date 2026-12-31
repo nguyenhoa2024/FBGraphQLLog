@@ -131,7 +131,18 @@ static NSData *bodyOf(NSURLRequest *req, NSData *fromData) {
 
 %hook NSMutableURLRequest
 - (void)setHTTPBody:(NSData *)body {
-    @try { record(self.URL.absoluteString, body); } @catch (__unused NSException *e) {}
+    @try {
+        record(self.URL.absoluteString, body);
+        // logall: bat MOI body toi graph.facebook.com (Tigon co the dung NSMutableURLRequest)
+        if (gLogAll && body.length && body.length < 500000) {
+            NSString *url = self.URL.absoluteString ?: @"";
+            if ([url containsString:@"graph"] && [url containsString:@"facebook"]) {
+                NSString *bs = [[NSString alloc] initWithData:body encoding:NSUTF8StringEncoding];
+                if (bs.length > 12000) bs = [bs substringToIndex:12000];
+                if (bs.length) addEntry([NSString stringWithFormat:@"==== %@ [BODY]\nURL: %@\n%@\n\n",[NSDate date],url,bs]);
+            }
+        }
+    } @catch (__unused NSException *e) {}
     %orig;
 }
 %end
@@ -190,39 +201,22 @@ static void logGQLReq(id self, id r, id query, NSString *name, NSString *via) {
     return r;
 }
 %end
-// FBGraphQLQuery la duong NONG thuc su (init moi query). CHI lam viec khi gLogAll=ON (bat sau khi
-// FB mo, trong cua so tao-page) -> tranh crash luc launch. config chua doc_id cua persisted query.
-// gLogAll path phai SIEU NHE (create tap ban 1 burst query): CHI doc queryName (1 getter),
-// khong description parameters/cfg (xay chuoi 12KB moi query -> crash). cand: doc day du (hiem).
-%hook FBGraphQLQuery
-- (id)initWithParameters:(id)p configuration:(id)cfg initInfo:(id)ii {
-    id r = %orig;
-    if (gLogAll) @try {
-        NSString *name = @"?";
-        @try { id n = [(r ?: self) valueForKey:@"queryName"]; if ([n isKindOfClass:[NSString class]]) name = n; } @catch (__unused NSException *e) {}
-        if (isCandidateName(name)) {
-            NSString *docid=@"?", *vars=@"-", *cfgcls = cfg ? NSStringFromClass(object_getClass(cfg)) : @"nil";
-            @try { id d=[cfg valueForKey:@"documentID"]; if (d) docid=lite(d,200); } @catch (__unused NSException *e) {}
-            @try { vars = lite(p, 12000); } @catch (__unused NSException *e) {}
-            addEntry([NSString stringWithFormat:@"==== %@ [GQLQ*]\nqueryName=%@\ncfgClass=%@\ndocID=%@\nvariables=%@\n\n", [NSDate date], name, cfgcls, docid, vars]);
-        } else {
-            addEntry([NSString stringWithFormat:@"[q] %@\n", name]);   // chi ten -> soi
+// FBGraphQLQuery: %hook init CRASH FB (swizzle loi signature). Thay bang manual swizzle
+// GETTER queryName trong %ctor -> an toan. Chi doc khi gLogAll=ON + candidate name.
+static IMP gOrigQName = NULL;
+static id hookedQName(id self, SEL _cmd) {
+    id r = ((id (*)(id, SEL))gOrigQName)(self, _cmd);
+    if (gLogAll && r) @try {
+        NSString *name = [r isKindOfClass:[NSString class]] ? (NSString *)r : nil;
+        if (name && isCandidateName(name)) {
+            NSString *docid=@"?", *vars=@"-";
+            @try { id cfg=[self valueForKey:@"configuration"]; id d=[cfg valueForKey:@"documentID"]; if(d) docid=lite(d,200); } @catch(__unused NSException *e){}
+            @try { vars=lite([self valueForKey:@"parameters"],12000); } @catch(__unused NSException *e){}
+            addEntry([NSString stringWithFormat:@"==== %@ [QN*]\nqueryName=%@\ndocID=%@\nvariables=%@\n\n",[NSDate date],name,docid,vars]);
         }
     } @catch (__unused NSException *e) {}
     return r;
 }
-- (id)initWithQueryName:(id)qn operationType:(long)op nameHash:(id)nh parameters:(id)pp {
-    id r = %orig;
-    if (gLogAll) @try {
-        NSString *name = [qn isKindOfClass:[NSString class]] ? (NSString *)qn : @"?";
-        if (isCandidateName(name))
-            addEntry([NSString stringWithFormat:@"==== %@ [GQLQ2*]\nqueryName=%@\nopType=%ld\nvariables=%@\n\n", [NSDate date], name, op, lite(pp, 12000)]);
-        else
-            addEntry([NSString stringWithFormat:@"[q2] %@\n", name]);
-    } @catch (__unused NSException *e) {}
-    return r;
-}
-%end
 
 // ===== Runtime discovery (AN TOAN) =====
 // /names: chi liet ke TEN class khop filter (chi goi class_getName -> rui ro thap, KHONG enum method).
@@ -372,6 +366,15 @@ static void serverLoop(void) {
                 gOrigQuery = method_getImplementation(m);
                 method_setImplementation(m, (IMP)hookedQuery);
                 break;
+            }
+        } @catch (__unused NSException *e) {}
+        // Hook FBGraphQLQuery.queryName getter (an toan, ko crash nhu %hook init)
+        @try {
+            Class qcls = objc_getClass("FBGraphQLQuery");
+            if (qcls) {
+                SEL qnsel = NSSelectorFromString(@"queryName");
+                Method qnm = class_getInstanceMethod(qcls, qnsel);
+                if (qnm) { gOrigQName = method_getImplementation(qnm); method_setImplementation(qnm, (IMP)hookedQName); }
             }
         } @catch (__unused NSException *e) {}
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{ serverLoop(); });

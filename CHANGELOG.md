@@ -1,3 +1,9 @@
+## 1.0.14 - 2026-12-31
+- BỎ %hook FBGraphQLQuery (crash FB khi swizzle init)
+- Thay bằng manual swizzle queryName getter trong %ctor → an toàn
+- gLogAll + candidate name → đọc configuration.documentID + parameters
+- NSMutableURLRequest logall: bắt MỌI body tới graph.facebook.com
+
 ## 1.0.13 - 2026-12-31
 - sniffer v1.0.13: make logall path ultra-light to survive the create burst
 
