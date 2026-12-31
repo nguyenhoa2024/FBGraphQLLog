@@ -187,28 +187,57 @@ static void recordObj(NSString *tag, id obj) {
 
 // Class service (FBGraphQLService/Tigon/Pando) KHONG ton tai -> cac hook cu vo hieu.
 // Pipeline THUC: FBGraphQLRequest (co -queryID = doc_id) boc FBGraphQLQuery (co -queryName + -parameters = variables).
-// Hook init cua REQUEST -> bat moi GraphQL (ke ca MUTATION tao page) du di qua Tigon/Pando native.
+// LOC theo ten query de CHI lam viec nang voi ung vien tao-page (tranh crash do volume feed + watchdog).
+static NSString *gqlName(id query, id qnArg) {
+    if ([qnArg isKindOfClass:[NSString class]]) return qnArg;
+    @try { id n = [query valueForKey:@"queryName"]; if ([n isKindOfClass:[NSString class]]) return n; } @catch (__unused NSException *e) {}
+    return nil;
+}
+static BOOL isCandidateName(NSString *name) {
+    if (!name.length) return NO;
+    NSString *l = name.lowercaseString;
+    return [l containsString:@"page"] || [l containsString:@"creat"] ||
+           [l containsString:@"profileplus"] || [l containsString:@"profile_plus"] ||
+           [l containsString:@"newpage"] || [l containsString:@"compose"];
+}
+static NSString *lite(id v, NSUInteger cap) {
+    if (!v) return @"nil";
+    @try {
+        NSString *s = [v isKindOfClass:[NSString class]] ? v : [v description];
+        if (s.length > cap) s = [s substringToIndex:cap];
+        return s ?: @"nil";
+    } @catch (__unused NSException *e) { return @"(desc-ex)"; }
+}
 %hook FBGraphQLRequest
 - (id)initWithQuery:(id)query queryName:(id)qn callerClass:(id)cc {
     id r = %orig;
     @try {
-        recordObj(@"GQLRequest", r ?: self);
-        if (query) recordObj(@"GQLRequest.query", query);
+        NSString *name = gqlName(query, qn);
+        if (isCandidateName(name)) {
+            id obj = r ?: self;
+            NSString *docid=@"?", *params=@"?", *optype=@"?";
+            @try { docid  = lite([obj valueForKey:@"queryID"], 400); } @catch (__unused NSException *e) {}
+            @try { params = lite([query valueForKey:@"parameters"], 12000); } @catch (__unused NSException *e) {}
+            @try { optype = lite([query valueForKey:@"operationType"], 40); } @catch (__unused NSException *e) {}
+            addEntry([NSString stringWithFormat:@"==== %@ [GQLREQ]\nqueryName=%@\ndocID=%@\nopType=%@\nvariables=%@\n\n",
+                      [NSDate date], name, docid, optype, params]);
+        }
     } @catch (__unused NSException *e) {}
     return r;
 }
 %end
 %hook FBGraphQLQuery
-- (id)initWithQueryName:(id)qn operationType:(long)op nameHash:(id)nh parameters:(id)p {
-    id r = %orig;
-    @try { recordObj(@"GQLQuery.named", r ?: self); } @catch (__unused NSException *e) {}
-    return r;
-}
 - (id)initWithParameters:(id)p configuration:(id)cfg initInfo:(id)ii {
     id r = %orig;
     @try {
-        recordObj(@"GQLQuery.cfg", r ?: self);
-        if (cfg) recordObj(@"GQLQuery.config", cfg);
+        NSString *name = gqlName(r ?: self, nil);
+        if (isCandidateName(name)) {
+            NSString *docid=@"?";
+            @try { docid = lite([cfg valueForKey:@"documentID"], 400); } @catch (__unused NSException *e) {}
+            if ([docid isEqualToString:@"nil"] || [docid isEqualToString:@"?"]) { @try { docid = lite([cfg valueForKey:@"persistIDHash"], 400); } @catch (__unused NSException *e) {} }
+            addEntry([NSString stringWithFormat:@"==== %@ [GQLQ]\nqueryName=%@\ncfgClass=%@\ncfgDocID=%@\nvariables=%@\n\n",
+                      [NSDate date], name, cfg ? NSStringFromClass(object_getClass(cfg)) : @"nil", docid, lite(p, 12000)]);
+        }
     } @catch (__unused NSException *e) {}
     return r;
 }

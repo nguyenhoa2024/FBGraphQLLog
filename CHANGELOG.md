@@ -1,3 +1,12 @@
+## 1.0.8 - 2026-12-31
+- sniffer: LỌC theo tên query trong hook (page/creat/profileplus/compose) — chỉ làm việc nặng với ứng viên tạo-page
+- Bỏ introspectGQL nặng trên đường GraphQL request (gây crash do volume feed + watchdog ở 1.0.7)
+- Dùng lite(): đọc queryID(doc_id)+parameters(variables)+operationType, cap chặt
+- Thêm đọc cfg.documentID/persistIDHash cho persisted-query
+- Giữ FB sống khi lướt feed; vẫn bắt được mutation TẠO PAGE
+
+Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
+
 ## 1.0.7 - 2026-12-31
 - sniffer v1.0.7: hook the real GraphQL pipeline (FBGraphQLRequest/FBGraphQLQuery)
 
