@@ -1,4 +1,17 @@
 ## 1.0.7 - 2026-12-31
+- sniffer v1.0.7: hook the real GraphQL pipeline (FBGraphQLRequest/FBGraphQLQuery)
+
+Runtime probing via /m?c= proved FBGraphQLService/FBTigonGraphQLService/
+FBPandoGraphQLService do not exist, so the 1.0.4-1.0.6 service hooks were inert.
+The real pipeline is FBGraphQLRequest (exposes -queryID = doc_id) wrapping
+FBGraphQLQuery (-queryName, -parameters = variables). Hook the request init and
+both query inits (including the modern initWithParameters:configuration:initInfo:
+persisted-query path) and widen introspectGQL keys, to capture the create-page
+mutation's doc_id + variables even though it is sent over the native Tigon transport.
+
+Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
+
+## 1.0.7 - 2026-12-31
 - sniffer: HOOK ĐÚNG pipeline GraphQL thật (phát hiện qua /m?c=)
 - FBGraphQLService/Tigon/Pando KHÔNG tồn tại → hook cũ vô hiệu hoàn toàn
 - Hook FBGraphQLRequest initWithQuery:queryName:callerClass: → đọc -queryID (DOC_ID) + query
