@@ -1,3 +1,11 @@
+## 1.0.6 - 2026-12-31
+- sniffer: BỎ /classes (full method-enum làm CRASH FB - signal không @try bắt được)
+- Thêm /names: chỉ liệt kê TÊN class khớp filter (graphql+service/pando/tigon) — an toàn, chỉ class_getName
+- Thêm /m?c=<Class>: dump selector của ĐÚNG 1 class theo tên (objc_getClass, không enum toàn bộ)
+- Quy trình: /names -> chọn class service -> /m?c=Class -> lấy selector mutation -> hook chính xác
+
+Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
+
 ## 1.0.5 - 2026-12-31
 - sniffer v1.0.5: add GET /classes runtime dump to find real GraphQL mutation class+selector
 

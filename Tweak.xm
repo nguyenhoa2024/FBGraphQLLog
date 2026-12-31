@@ -194,51 +194,65 @@ static void recordObj(NSString *tag, id obj) {
 - (id)fetchQuery:(id)q { @try { recordObj(@"fetchQuery.pando", q); } @catch (__unused NSException *e) {} return %orig; }
 %end
 
-// ===== Runtime discovery: dump tat ca class GraphQL service + selector lien quan mutation =====
-// Giup tim DUNG class/selector ma FB dung de ban mutation (tao page) khi hook doan sai ten.
-static NSString *dumpClasses(void) {
+// ===== Runtime discovery (AN TOAN) =====
+// /names: chi liet ke TEN class khop filter (chi goi class_getName -> rui ro thap, KHONG enum method).
+// Full-method-enum trong 1 vong lap toan bo class lam crash FB (signal, @try khong bat duoc).
+static NSString *dumpNames(void) {
     @try {
         NSMutableString *s = [NSMutableString string];
         unsigned int total = objc_getClassList(NULL, 0);
         if (!total) return @"(0 classes)";
         Class *list = (Class *)malloc(sizeof(Class) * total);
         total = objc_getClassList(list, total);
+        int hit = 0;
         for (unsigned int i = 0; i < total; i++) {
             const char *cn = class_getName(list[i]);
             if (!cn) continue;
             NSString *name = [NSString stringWithUTF8String:cn];
+            if (!name) continue;
             NSString *low = name.lowercaseString;
             BOOL want = ([low containsString:@"graphql"] && ([low containsString:@"service"] ||
-                         [low containsString:@"mutation"] || [low containsString:@"request"] ||
-                         [low containsString:@"executor"] || [low containsString:@"dispatch"]))
+                         [low containsString:@"executor"] || [low containsString:@"mutation"] ||
+                         [low containsString:@"dispatch"] || [low containsString:@"request"]))
                      || [low containsString:@"pandographql"] || [low containsString:@"tigongraphql"]
-                     || ([low containsString:@"page"] && ([low containsString:@"creat"] || [low containsString:@"mutation"]));
+                     || ([low containsString:@"page"] && [low containsString:@"creat"] && [low containsString:@"mutat"]);
             if (!want) continue;
-            [s appendFormat:@"\n==== %@\n", name];
-            unsigned int mc = 0;
-            Method *ml = class_copyMethodList(list[i], &mc);
-            for (unsigned int j = 0; j < mc; j++) {
-                NSString *sel = NSStringFromSelector(method_getName(ml[j]));
-                NSString *sl = sel.lowercaseString;
-                if ([sl containsString:@"mutat"] || [sl containsString:@"fetch"] || [sl containsString:@"query"] ||
-                    [sl containsString:@"perform"] || [sl containsString:@"execute"] || [sl containsString:@"send"] ||
-                    [sl containsString:@"dispatch"] || [sl containsString:@"request"])
-                    [s appendFormat:@"  -%@\n", sel];
-            }
-            if (ml) free(ml);
-            unsigned int cmc = 0;
-            Method *cml = class_copyMethodList(object_getClass(list[i]), &cmc);
-            for (unsigned int j = 0; j < cmc; j++) {
-                NSString *sel = NSStringFromSelector(method_getName(cml[j]));
-                NSString *sl = sel.lowercaseString;
-                if ([sl containsString:@"mutat"] || [sl containsString:@"query"] || [sl containsString:@"perform"])
-                    [s appendFormat:@"  +%@\n", sel];
-            }
-            if (cml) free(cml);
+            [s appendFormat:@"%@\n", name];
+            hit++;
         }
         free(list);
-        return s.length ? s : @"(no matching classes)";
+        return hit ? s : @"(no matching class names)";
     } @catch (NSException *e) { return [NSString stringWithFormat:@"ERR %@", e]; }
+}
+// /m?c=ClassName: dump selector cua DUNG 1 class (objc_getClass theo ten -> khong enum toan bo).
+static NSString *dumpMethodsOf(NSString *clsName) {
+    if (!clsName.length) return @"(empty class name)";
+    @try {
+        Class cls = objc_getClass(clsName.UTF8String);
+        if (!cls) return [NSString stringWithFormat:@"(no class %@)", clsName];
+        NSMutableString *s = [NSMutableString stringWithFormat:@"==== %@ (instance)\n", clsName];
+        unsigned int mc = 0;
+        Method *ml = class_copyMethodList(cls, &mc);
+        for (unsigned int j = 0; j < mc; j++)
+            [s appendFormat:@"  -%@\n", NSStringFromSelector(method_getName(ml[j]))];
+        if (ml) free(ml);
+        [s appendFormat:@"==== %@ (class)\n", clsName];
+        unsigned int cmc = 0;
+        Method *cml = class_copyMethodList(object_getClass(cls), &cmc);
+        for (unsigned int j = 0; j < cmc; j++)
+            [s appendFormat:@"  +%@\n", NSStringFromSelector(method_getName(cml[j]))];
+        if (cml) free(cml);
+        return s;
+    } @catch (NSException *e) { return [NSString stringWithFormat:@"ERR %@", e]; }
+}
+// Trich gia tri query param ?c= tu request line "GET /m?c=FBFoo HTTP/1.1"
+static NSString *queryParam(const char *buf, const char *key) {
+    const char *p = strstr(buf, key);
+    if (!p) return nil;
+    p += strlen(key);
+    const char *e = p;
+    while (*e && *e != ' ' && *e != '&' && *e != '\r' && *e != '\n') e++;
+    return [[NSString alloc] initWithBytes:p length:(e - p) encoding:NSUTF8StringEncoding];
 }
 
 static void sendResponse(int fd, int status, NSString *body) {
@@ -272,9 +286,11 @@ static void serverLoop(void) {
                 char buf[1024]; memset(buf, 0, sizeof(buf));
                 (void)recv(c, buf, sizeof(buf) - 1, 0);
                 BOOL doClear = (strstr(buf, "/clear") != NULL);
-                BOOL doClasses = (strstr(buf, "/classes") != NULL);
+                BOOL doNames = (strstr(buf, "/names") != NULL);
+                BOOL doMeth  = (strstr(buf, "/m?c=") != NULL);
                 NSString *out;
-                if (doClasses) { out = dumpClasses(); sendResponse(c, 200, out); close(c); continue; }
+                if (doNames) { out = dumpNames(); sendResponse(c, 200, out); close(c); continue; }
+                if (doMeth)  { out = dumpMethodsOf(queryParam(buf, "c=")); sendResponse(c, 200, out); close(c); continue; }
                 @synchronized(gLock) {
                     if (doClear) { [gCap removeAllObjects]; out = @"CLEARED\n"; }
                     else {
