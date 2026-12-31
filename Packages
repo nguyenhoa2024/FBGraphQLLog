@@ -1,14 +1,14 @@
 Package: com.hoaqn.fbgraphqllog
-Version: 1.0.10
+Version: 1.0.11
 Architecture: iphoneos-arm64e
 Maintainer: roothide
 Installed-Size: 220
 Depends: ellekit
 Filename: ./HoaQn.FBGraphQLLog.deb
-Size: 14744
-MD5sum: f62318b558930b9ddb77f65a95cf138b
-SHA1: 3e625f02c7199da6327b1c89c91bcce4a67c4d18
-SHA256: 80047124a14d0b053c52a7cd436990a6e8dce5bc582bba34870a26c303459489
+Size: 15488
+MD5sum: 5e11bf04e96be7f47de4b3db9b652ff4
+SHA1: ffa7c05a203030af51c79ed89b633a55f6ba711e
+SHA256: af885d56104f6f77891baff2950ae72e7eba5edeedfc9e8bc4a1d559a5d522ea
 Section: Tweaks
 Description: Hook request GraphQL trong app FB - phuc vu localhost 127.0.0.1:46981 de lay doc_id + fb_api_req_friendly_name + variables (comment/react/share...)
 Author: roothide

@@ -7,6 +7,6 @@ Architectures: iphoneos-arm64e
 Components: main
 Description: FBGraphQLLog - bat doc_id/endpoint GraphQL cua app FB
 MD5Sum:
- 0fedfad26a4488af504ddfb719000008 560 Packages
+ 4ce9f37fe5b4f545a195daa6a4661890 560 Packages
 SHA256:
- 49c02e9d75601994044931f5d282acf735cb5135632fbec95a0be7d907ddc888 560 Packages
+ 8cded5b490d2f7c857676cd8ace39b1d4ed959b70def46163133fee7952b18db 560 Packages

@@ -1,4 +1,15 @@
 ## 1.0.11 - 2026-12-31
+- sniffer v1.0.11: debug /logall mode to find the real create-page request name
+
+captured=0 after creating a page: the mutation's queryName is outside the filter
+or uses a different initializer. Add gLogAll (OFF at launch, toggled via /logall
+and /lognone only after FB is up, so no launch crash) to log every FBGraphQLRequest
+(queryName+docID+opType), plus hook the private _initWithPath:parameters:httpMethod:.
+Use this to discover the exact name/doc_id, then lock the filter.
+
+Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
+
+## 1.0.11 - 2026-12-31
 - DEBUG: thêm cờ gLogAll + endpoint /logall và /lognone (chỉ bật SAU khi FB mở → không crash launch)
 - Khi gLogAll=ON: log MỌI FBGraphQLRequest (queryName+docID+opType) để soi tên mutation tạo page (filter cũ bắt trượt)
 - Thêm hook FBGraphQLRequest _initWithPath:parameters:httpMethod: (đường private) — log khi logall
