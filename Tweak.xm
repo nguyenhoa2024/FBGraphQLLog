@@ -15,6 +15,7 @@
 static const int kPort = 46981;
 static NSMutableArray<NSString *> *gCap;
 static NSObject *gLock;
+static BOOL gLogAll = NO;   // bat qua /logall
 
 static void addEntry(NSString *entry) {
     @synchronized(gLock) {
@@ -153,7 +154,7 @@ static NSData *bodyOf(NSURLRequest *req, NSData *fromData) {
 // FBGraphQLRequest (co -queryID = doc_id) boc FBGraphQLQuery (co -parameters = variables).
 // CHI hook FBGraphQLRequest init. LOC bang THAM SO queryName (NSString arg truyen vao) -> KHONG
 // goi KVC o duong nong. Hook FBGraphQLQuery (goi valueForKey moi query luc launch) lam CRASH FB -> da bo.
-static BOOL gLogAll = NO;   // bat qua /logall (CHI sau khi FB da mo) de soi MOI query name luc tao page
+// gLogAll da khai bao o dau file
 static BOOL isCandidateName(NSString *name) {
     if (!name.length) return NO;
     NSString *l = name.lowercaseString;
