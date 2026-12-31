@@ -14,8 +14,9 @@ Chỉ test trên **tài nguyên được cấp quyền** (acc/page/group của m
 | 8 | Thêm admin page classic (chia sẻ quyền) | OP-63 | NPE chặn; cần classic page | classic page + acc nhận lời mời |
 
 ## Backlog SOURCE (không phải test — sửa code, optional, KHÔNG tự sửa production)
-- FarmKit thiếu wrapper `edit_comment` (OP-22 chỉ có ở Lua). → thêm route/nút nếu cần farm edit.
-- FarmKit CARE short-circuit (`main.m:~2140`) nới cho object self/page (CARE thực tế set được — OP-16).
+- ✅ **FarmKit 1.0.1:** đã BỎ chip "Care" khỏi Farm Job (farm = link khách = CARE `#200` → vô dụng). Giữ guard `#200` defensive.
+- FarmKit toggle "Reaction/Like vào BÌNH LUẬN": react-comment = `#100` (fail). Chờ quyết bỏ hay giữ (like-vào-comment chưa verify).
+- `edit_comment` / CARE-on-own: **KHÔNG phải nhu cầu farm** (farm không nhắm bài mình). Chỉ cần nếu làm tool thủ công / warm acc của mình.
 
 ## Memory / audit stability chưa hoàn chỉnh
 - Chưa profiling memory/thread/socket/CPU (device thiếu tool). Chỉ có `sysctl vm.*` + jetsam + `.ips` + liveness.

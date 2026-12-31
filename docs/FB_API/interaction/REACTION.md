@@ -29,4 +29,5 @@ Verify: `GET /{object}?fields=reactions.summary(true).limit(0)` → `summary.vie
 ## Áp dụng
 `M.react(obj,type)`; `M.REACT_REST = {LIKE,LOVE,WOW,HAHA,SAD,ANGRY,CARE}`; `M.alive(id)` phân biệt die vs blocked.
 FarmKit farm: thả đúng type, bỏ fallback→like; care/group → báo `die=false` trung thực.
-**Backlog FarmKit:** CARE bị short-circuit (`main.m:~2140`) nên nới cho object self/page.
+**FarmKit 1.0.1:** Farm = **link khách** nên CARE luôn `#200` → đã BỎ chip "Care" khỏi Farm Job (giữ guard `#200` defensive).
+CARE-on-own chỉ có ý nghĩa ở nút React THỦ CÔNG / warm acc của mình, KHÔNG phải farm.

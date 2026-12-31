@@ -52,13 +52,14 @@ Client Lua: `API ALL/API_com.hoaqn.fbfarmkit.lua`. 10 route HTTP (GET): `/` `/me
 | `/checkavt` | OP-05 | has_avatar |
 | `/follow` | OP-36 | POST {obj}/subscribers |
 | `/likeall` `/followall` | OP-19/OP-36 ×N page | xoay vòng mỗi page |
-| farm job loop `RMAP[base]` (~main.m:2140) | OP-10..16 | **CARE short-circuit**: `base=="care"` KHÔNG gọi fbCall, set note "#200" → **over-restrictive** cho object self/page (CARE thực tế set được, OP-16). BACKLOG. |
+| farm job loop `RMAP[base]` (~main.m:2116) | OP-10..19,38 | Handler guard `base=="care"` trả note "#200" (defensive). Farm = **link khách** nên CARE luôn `#200` → **đúng**. |
+| Farm Job chips (main.m typeDefs) | OP-19/38/39/36 | **FarmKit 1.0.1: đã BỎ chip "Care"** (vô dụng trên link khách). Còn 8 chip chạy được: CMT/Like/Love/Haha/Wow/Sad/Angry/Follow. |
 | TDTT_FIELDS (main.m:~513) | — | farm chỉ xin 6 cổ điển + like + follow (bỏ care + commentfb-page). |
 
-### FarmKit — khác biệt so với Lua client (backlog, KHÔNG tự sửa production)
-- FarmKit **thiếu wrapper `edit_comment`** (OP-22 chỉ có ở Lua).
-- CARE short-circuit (trên) nên nới cho object self/page.
+### FarmKit — khác biệt so với Lua client (KHÔNG tự sửa production)
 - `me/accounts` bare = **cố ý & chạy đúng** — KHÔNG thêm `/v19.0` (chỉ cần khi lấy nested field như `fan_count`).
+- FarmKit thiếu `edit_comment` (OP-22) — **KHÔNG phải nhu cầu farm** (farm không sửa comment trên link khách); chỉ liên quan tool thủ công/warm acc của mình.
+- CARE-on-own (OP-16) set được qua REST nhưng **KHÔNG liên quan farm** (farm = link khách = CARE #200). Chỉ dùng cho nút React THỦ CÔNG / warm acc của mình.
 
 ## Tweak nghiên cứu (đọc-only, hiện DISABLED trên production)
 `FBTokenLogin/regsniff/Tweak.xm` (commit `df5b498`), `FBGraphQLLog/Tweak.xm` — hook đọc GraphQL/REST
