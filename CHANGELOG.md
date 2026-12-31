@@ -1,4 +1,13 @@
 ## 1.0.13 - 2026-12-31
+- sniffer v1.0.13: make logall path ultra-light to survive the create burst
+
+Tapping Create fires a burst of queries; building a 12KB [parameters description]
+per query crashed FB. In logall mode, non-candidate queries now log just "[q] name"
+(a single getter), and only page-creation candidates read full docID+variables.
+
+Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
+
+## 1.0.13 - 2026-12-31
 - logall path SIÊU NHẸ: non-candidate chỉ log "[q] tên" (1 getter), KHÔNG description parameters (12KB/query → crash burst)
 - Chỉ ứng viên (page/creat/profileplus) mới đọc đầy đủ docID+variables (hiếm → an toàn)
 - Mục tiêu: sống sót burst query lúc tap Create, lộ ra tên mutation tạo page
