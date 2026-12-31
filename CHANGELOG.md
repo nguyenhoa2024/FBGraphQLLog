@@ -1,3 +1,11 @@
+## 1.0.12 - 2026-12-31
+- Phát hiện: FBGraphQLRequest.initWithQuery KHÔNG kích hoạt (feed logall = 0). Đường nóng thật là FBGraphQLQuery
+- Re-add hook FBGraphQLQuery initWithParameters:configuration:initInfo: + initWithQueryName: — GATE bằng gLogAll (OFF lúc launch → không crash; ON khi tạo page)
+- Đọc doc_id từ configuration (documentID/persistIDHash/persistedQueryIdentifier...) + queryName + variables + cfgClass
+- Dùng để soi đúng mutation tạo page qua /logall
+
+Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
+
 ## 1.0.11 - 2026-12-31
 - sniffer v1.0.11: debug /logall mode to find the real create-page request name
 
