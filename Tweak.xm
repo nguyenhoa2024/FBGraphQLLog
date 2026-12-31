@@ -192,29 +192,33 @@ static void logGQLReq(id self, id r, id query, NSString *name, NSString *via) {
 %end
 // FBGraphQLQuery la duong NONG thuc su (init moi query). CHI lam viec khi gLogAll=ON (bat sau khi
 // FB mo, trong cua so tao-page) -> tranh crash luc launch. config chua doc_id cua persisted query.
+// gLogAll path phai SIEU NHE (create tap ban 1 burst query): CHI doc queryName (1 getter),
+// khong description parameters/cfg (xay chuoi 12KB moi query -> crash). cand: doc day du (hiem).
 %hook FBGraphQLQuery
 - (id)initWithParameters:(id)p configuration:(id)cfg initInfo:(id)ii {
     id r = %orig;
     if (gLogAll) @try {
-        id obj = r ?: self;
-        NSString *name=@"?", *op=@"?", *cfgcls=@"nil", *docid=@"?";
-        @try { name = lite([obj valueForKey:@"queryName"], 200); } @catch (__unused NSException *e) {}
-        @try { op = lite([obj valueForKey:@"operationType"], 40); } @catch (__unused NSException *e) {}
-        if (cfg) {
-            cfgcls = NSStringFromClass(object_getClass(cfg));
-            static NSArray *dk; if (!dk) dk = @[@"documentID",@"docID",@"persistIDHash",@"persistedQueryIdentifier",@"queryID",@"persistedQueryID",@"identifier",@"queryID"];
-            for (NSString *k in dk) { @try { id v = [cfg valueForKey:k]; if (v) { docid = [NSString stringWithFormat:@"%@=%@", k, lite(v, 200)]; break; } } @catch (__unused NSException *e) {} }
+        NSString *name = @"?";
+        @try { id n = [(r ?: self) valueForKey:@"queryName"]; if ([n isKindOfClass:[NSString class]]) name = n; } @catch (__unused NSException *e) {}
+        if (isCandidateName(name)) {
+            NSString *docid=@"?", *vars=@"-", *cfgcls = cfg ? NSStringFromClass(object_getClass(cfg)) : @"nil";
+            @try { id d=[cfg valueForKey:@"documentID"]; if (d) docid=lite(d,200); } @catch (__unused NSException *e) {}
+            @try { vars = lite(p, 12000); } @catch (__unused NSException *e) {}
+            addEntry([NSString stringWithFormat:@"==== %@ [GQLQ*]\nqueryName=%@\ncfgClass=%@\ndocID=%@\nvariables=%@\n\n", [NSDate date], name, cfgcls, docid, vars]);
+        } else {
+            addEntry([NSString stringWithFormat:@"[q] %@\n", name]);   // chi ten -> soi
         }
-        addEntry([NSString stringWithFormat:@"==== %@ [GQLQ]\nqueryName=%@\nopType=%@\ncfgClass=%@\ndocID=%@\nvariables=%@\n\n",
-                  [NSDate date], name, op, cfgcls, docid, lite(p, 12000)]);
     } @catch (__unused NSException *e) {}
     return r;
 }
 - (id)initWithQueryName:(id)qn operationType:(long)op nameHash:(id)nh parameters:(id)pp {
     id r = %orig;
     if (gLogAll) @try {
-        addEntry([NSString stringWithFormat:@"==== %@ [GQLQ2]\nqueryName=%@\nopType=%ld\nvariables=%@\n\n",
-                  [NSDate date], lite(qn, 200), op, lite(pp, 12000)]);
+        NSString *name = [qn isKindOfClass:[NSString class]] ? (NSString *)qn : @"?";
+        if (isCandidateName(name))
+            addEntry([NSString stringWithFormat:@"==== %@ [GQLQ2*]\nqueryName=%@\nopType=%ld\nvariables=%@\n\n", [NSDate date], name, op, lite(pp, 12000)]);
+        else
+            addEntry([NSString stringWithFormat:@"[q2] %@\n", name]);
     } @catch (__unused NSException *e) {}
     return r;
 }

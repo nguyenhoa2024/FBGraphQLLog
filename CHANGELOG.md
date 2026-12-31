@@ -1,3 +1,10 @@
+## 1.0.13 - 2026-12-31
+- logall path SIÊU NHẸ: non-candidate chỉ log "[q] tên" (1 getter), KHÔNG description parameters (12KB/query → crash burst)
+- Chỉ ứng viên (page/creat/profileplus) mới đọc đầy đủ docID+variables (hiếm → an toàn)
+- Mục tiêu: sống sót burst query lúc tap Create, lộ ra tên mutation tạo page
+
+Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
+
 ## 1.0.12 - 2026-12-31
 - sniffer v1.0.12: hook FBGraphQLQuery (the real hot path), gated by gLogAll
 
