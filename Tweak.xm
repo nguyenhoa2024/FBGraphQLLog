@@ -142,6 +142,7 @@ static NSData *bodyOf(NSURLRequest *req, NSData *fromData) {
 // FBGraphQLRequest (co -queryID = doc_id) boc FBGraphQLQuery (co -parameters = variables).
 // CHI hook FBGraphQLRequest init. LOC bang THAM SO queryName (NSString arg truyen vao) -> KHONG
 // goi KVC o duong nong. Hook FBGraphQLQuery (goi valueForKey moi query luc launch) lam CRASH FB -> da bo.
+static BOOL gLogAll = NO;   // bat qua /logall (CHI sau khi FB da mo) de soi MOI query name luc tao page
 static BOOL isCandidateName(NSString *name) {
     if (!name.length) return NO;
     NSString *l = name.lowercaseString;
@@ -157,20 +158,33 @@ static NSString *lite(id v, NSUInteger cap) {
         return s ?: @"nil";
     } @catch (__unused NSException *e) { return @"(desc-ex)"; }
 }
+static void logGQLReq(id self, id r, id query, NSString *name, NSString *via) {
+    @try {
+        BOOL cand = isCandidateName(name);
+        if (!(cand || gLogAll)) return;
+        id obj = r ?: self;
+        NSString *docid=@"?", *optype=@"?", *params=@"-";
+        @try { docid  = lite([obj valueForKey:@"queryID"], 400); } @catch (__unused NSException *e) {}
+        @try { optype = lite([query valueForKey:@"operationType"], 40); } @catch (__unused NSException *e) {}
+        if (cand) { @try { params = lite([query valueForKey:@"parameters"], 12000); } @catch (__unused NSException *e) {} }
+        addEntry([NSString stringWithFormat:@"==== %@ [GQLREQ/%@]\nqueryName=%@\ndocID=%@\nopType=%@\nvariables=%@\n\n",
+                  [NSDate date], via, name ?: @"?", docid, optype, params]);
+    } @catch (__unused NSException *e) {}
+}
 %hook FBGraphQLRequest
 - (id)initWithQuery:(id)query queryName:(id)qn callerClass:(id)cc {
     id r = %orig;
+    NSString *name = [qn isKindOfClass:[NSString class]] ? (NSString *)qn : nil;
+    logGQLReq(self, r, query, name, @"wq");
+    return r;
+}
+- (id)_initWithPath:(id)path parameters:(id)params httpMethod:(id)m {
+    id r = %orig;
     @try {
-        // LOC re: chi dung tham so qn (NSString) — khong KVC tren duong nong luc launch.
-        NSString *name = [qn isKindOfClass:[NSString class]] ? (NSString *)qn : nil;
-        if (name && isCandidateName(name)) {
-            id obj = r ?: self;
-            NSString *docid=@"?", *params=@"?", *optype=@"?";
-            @try { docid  = lite([obj valueForKey:@"queryID"], 400); } @catch (__unused NSException *e) {}
-            @try { params = lite([query valueForKey:@"parameters"], 12000); } @catch (__unused NSException *e) {}
-            @try { optype = lite([query valueForKey:@"operationType"], 40); } @catch (__unused NSException *e) {}
-            addEntry([NSString stringWithFormat:@"==== %@ [GQLREQ]\nqueryName=%@\ndocID=%@\nopType=%@\nvariables=%@\n\n",
-                      [NSDate date], name, docid, optype, params]);
+        if (gLogAll) {
+            NSString *p = [path isKindOfClass:[NSString class]] ? (NSString *)path : [path description];
+            addEntry([NSString stringWithFormat:@"==== %@ [GQLREQ/_path]\npath=%@\nparams=%@\n\n",
+                      [NSDate date], p, lite(params, 12000)]);
         }
     } @catch (__unused NSException *e) {}
     return r;
@@ -272,6 +286,8 @@ static void serverLoop(void) {
                 BOOL doNames = (strstr(buf, "/names") != NULL);
                 BOOL doMeth  = (strstr(buf, "/m?c=") != NULL);
                 NSString *out;
+                if (strstr(buf, "/logall"))  { gLogAll = YES; sendResponse(c, 200, @"LOGALL=ON\n");  close(c); continue; }
+                if (strstr(buf, "/lognone")) { gLogAll = NO;  sendResponse(c, 200, @"LOGALL=OFF\n"); close(c); continue; }
                 if (doNames) { out = dumpNames(); sendResponse(c, 200, out); close(c); continue; }
                 if (doMeth)  { out = dumpMethodsOf(queryParam(buf, "c=")); sendResponse(c, 200, out); close(c); continue; }
                 @synchronized(gLock) {

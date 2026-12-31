@@ -1,3 +1,11 @@
+## 1.0.11 - 2026-12-31
+- DEBUG: thêm cờ gLogAll + endpoint /logall và /lognone (chỉ bật SAU khi FB mở → không crash launch)
+- Khi gLogAll=ON: log MỌI FBGraphQLRequest (queryName+docID+opType) để soi tên mutation tạo page (filter cũ bắt trượt)
+- Thêm hook FBGraphQLRequest _initWithPath:parameters:httpMethod: (đường private) — log khi logall
+- Mục tiêu: tìm ĐÚNG tên/doc_id của request tạo page rồi chốt filter
+
+Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
+
 ## 1.0.10 - 2026-12-31
 - sniffer v1.0.10: fix launch crash — drop FBGraphQLQuery hook, keep arg-filtered request hook
 
