@@ -1,4 +1,13 @@
 ## 1.0.16 - 2026-12-31
+- v1.0.16: remove ALL FBGraphQLQuery hooks (init + queryName getter both crash FB)
+
+Both %hook init and manual swizzle on queryName getter crash FB.
+FBGraphQLQuery cannot be safely hooked. Rely on NSMutableURLRequest logall
+(captures all graph.facebook.com bodies) + existing FBGraphQLRequest hooks.
+
+Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
+
+## 1.0.16 - 2026-12-31
 - BỎ HOÀN TOÀN FBGraphQLQuery hook (cả %hook init lẫn queryName getter đều crash FB)
 - Giữ NSMutableURLRequest logall: bắt MỌI body tới graph.facebook.com (Tigon?)
 - Giữ FBGraphQLRequest + NSURLSession + ctor swizzle hooks
