@@ -136,6 +136,64 @@ static NSData *bodyOf(NSURLRequest *req, NSData *fromData) {
 }
 %end
 
+// ===== Tang GraphQL SERVICE (Tigon/Pando) — bat mutation KHONG qua NSURLSession (vd TAO PAGE) =====
+// Introspect object op qua KVC + quet property (doc/query/variable) -> lay docID + variables du class gi.
+static NSString *introspectGQL(id obj) {
+    if (!obj) return nil;
+    NSMutableString *s = [NSMutableString string];
+    static NSArray *keys;
+    if (!keys) keys = @[@"queryName",@"operationName",@"docID",@"clientDocID",@"persistedQueryID",
+                        @"variables",@"queryParameters",@"serializedVariables",@"params",@"inputData",@"input"];
+    for (NSString *k in keys) {
+        @try {
+            id v = [obj valueForKey:k];
+            if (v) {
+                NSString *vs = [v isKindOfClass:[NSString class]] ? v : [v description];
+                if (vs.length > 8000) vs = [vs substringToIndex:8000];
+                [s appendFormat:@"  %@ = %@\n", k, vs];
+            }
+        } @catch (__unused NSException *e) {}
+    }
+    @try {
+        unsigned int n = 0; objc_property_t *pl = class_copyPropertyList(object_getClass(obj), &n);
+        for (unsigned int i = 0; i < n; i++) {
+            NSString *name = [NSString stringWithUTF8String:property_getName(pl[i])];
+            NSString *low = name.lowercaseString;
+            if ([low containsString:@"doc"] || [low containsString:@"quer"] || [low containsString:@"variabl"] ||
+                [low containsString:@"friendly"] || [low containsString:@"mutation"] || [low containsString:@"param"]) {
+                @try {
+                    id v = [obj valueForKey:name];
+                    if (v) {
+                        NSString *vs = [v isKindOfClass:[NSString class]] ? v : [v description];
+                        if (vs.length > 4000) vs = [vs substringToIndex:4000];
+                        [s appendFormat:@"  [p]%@ = %@\n", name, vs];
+                    }
+                } @catch (__unused NSException *e) {}
+            }
+        }
+        if (pl) free(pl);
+    } @catch (__unused NSException *e) {}
+    return s.length ? s : nil;
+}
+static void recordObj(NSString *tag, id obj) {
+    @try {
+        NSString *info = introspectGQL(obj);
+        NSString *cls = obj ? NSStringFromClass(object_getClass(obj)) : @"nil";
+        addEntry([NSString stringWithFormat:@"==== %@ [%@] class=%@\n%@\n", [NSDate date], tag, cls, info ?: @"(no gql props)"]);
+    } @catch (__unused NSException *e) {}
+}
+
+%hook FBGraphQLService
+- (id)fetchQuery:(id)q { @try { recordObj(@"fetchQuery", q); } @catch (__unused NSException *e) {} return %orig; }
+- (id)performMutationWithInput:(id)input session:(id)sess suppressNewsFeed:(BOOL)b { @try { recordObj(@"mutationInput", input); } @catch (__unused NSException *e) {} return %orig; }
+%end
+%hook FBTigonGraphQLService
+- (id)fetchQuery:(id)q { @try { recordObj(@"fetchQuery.tigon", q); } @catch (__unused NSException *e) {} return %orig; }
+%end
+%hook FBPandoGraphQLService
+- (id)fetchQuery:(id)q { @try { recordObj(@"fetchQuery.pando", q); } @catch (__unused NSException *e) {} return %orig; }
+%end
+
 static void sendResponse(int fd, int status, NSString *body) {
     body = body ?: @"";
     NSData *b = [body dataUsingEncoding:NSUTF8StringEncoding];
