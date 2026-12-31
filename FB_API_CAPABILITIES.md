@@ -61,3 +61,33 @@ Bung cả **FBSharedFramework** (181MB) → tổng **~5733 operation**: 846 ở 
 - **Chống hành động lạ:** cùng IP/proxy acc, giãn nhịp random, UA app khớp device, giới hạn/ngày.
 - **Chặn safety:** follow/kết bạn/poke nhắm người lạ thật = bị chặn (liên hệ bên thứ 3); test thì nhắm acc thứ 2 của chính mình.
 - **Nguồn:** test 2026-12-03 trên 5.248, acc `61587587302602` + `61587570983423` (lô acc này bị limit `/me/photos?published=true`, publish qua feed thì OK).
+
+## Page management (LIVE 2026-12-31, uid 61597203621998, token page từ `me/accounts`)
+Dùng PAGE token (field `access_token` của `/me/accounts`). Wrapper mới: `M.page_get/page_update/page_post/page_comment/page_del` + `M.call_tok`.
+
+| Chức năng Page | Request | Phân loại |
+|---|---|---|
+| Đọc info Page | `GET /v19.0/{page}?fields=name,about,category,fan_count,link` (page tok) | **REQUEST_SUPPORTED** |
+| Cập nhật info Page | `POST /{page}` + `about=` (và phone/website/description) → verify đọc lại | **REQUEST_SUPPORTED** |
+| Đăng bài Page | `POST /{page}/feed` + `message=` (page tok) | **REQUEST_SUPPORTED** |
+| Comment như Page | `POST /{obj}/comments` (page tok) | **REQUEST_SUPPORTED** |
+| Xoá bài/comment Page | `DELETE /{id}` (page tok) | **REQUEST_SUPPORTED** |
+| React (user) lên bài Page | `POST /{pagepost}/reactions` type= (incl CARE) | **REQUEST_SUPPORTED** |
+| Đọc roles Page | `GET /v19.0/{page}/roles \| /assigned_users` | **PERMISSION_REQUIRED** (`#10`) |
+| Unreact trên bài Page | `DELETE /{pagepost}/likes` | **PERMISSION_REQUIRED** (`#10`, khác self-post) |
+| Thêm/gỡ admin Page (classic) | `POST/DELETE /{page}/roles` user= | **PERMISSION_REQUIRED** (cần acc nhận + classic page); NPE → `#100/#10` |
+| **Tạo Page** | `POST /me/accounts` category_enum= | **UNSUPPORTED** (`#100` "valid test users only" — Meta chặn) |
+| Ảnh bìa Page | `POST /{page}?cover=` | **UNSUPPORTED** (accept-but-ignore) |
+| Ảnh đại diện Page | `POST /{page}/picture` | **NOT_TESTED** (tránh đổi asset hiển thị; cơ chế như `/me/picture`) |
+
+## Ma trận tương tác theo OBJECT (LIVE 2026-12-31) — KHÔNG đánh đồng own-post với mọi post
+| Object | 6 reaction cổ điển | CARE | Comment/Reply/Edit/Delete | Reaction comment |
+|---|---|---|---|---|
+| Bài cá nhân (own) | REQUEST_SUPPORTED | REQUEST_SUPPORTED | REQUEST_SUPPORTED | UNSUPPORTED (`#100`) |
+| Bài Page (own) | REQUEST_SUPPORTED | REQUEST_SUPPORTED | REQUEST_SUPPORTED | UNSUPPORTED (`#100`) |
+| Photo (own) | REQUEST_SUPPORTED | REQUEST_SUPPORTED | REQUEST_SUPPORTED | UNSUPPORTED (`#100`) |
+| Bài người khác | PERMISSION_REQUIRED/NOT_TESTED | `#200` UNSUPPORTED (03/12) | NOT_TESTED | UNSUPPORTED |
+| Group post (non-member) | `#100` UNSUPPORTED | `#100` | NOT_TESTED | UNSUPPORTED |
+| Video / Reel (own) | NOT_TESTED (no owned) | NOT_TESTED | NOT_TESTED | — |
+| Reel view/watch | — | — | — | UNSUPPORTED (no REST edge) |
+Share: `POST /me/feed link=` = REQUEST_SUPPORTED (self/feed). Unreact self-post = REQUEST_SUPPORTED; unreact bài Page = PERMISSION_REQUIRED (`#10`).

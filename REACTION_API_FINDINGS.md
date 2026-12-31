@@ -5,18 +5,22 @@
 `POST /{object}/reactions` body `type=<TYPE>` đổi `viewer_reaction` ĐÚNG type.
 Đọc lại chắc chắn: `GET /{object}?fields=reactions.summary(true).limit(0)` → `summary.viewer_reaction`.
 
-Test lật liên tiếp trên 1 photo người lạ (non-group):
-`NONE → HAHA → LOVE → ANGRY → WOW → (CARE trượt, giữ WOW) → DELETE → NONE` ✅
+Test lật liên tiếp trên 1 photo người lạ (non-group, 2026-12-03):
+`NONE → HAHA → LOVE → ANGRY → WOW → (CARE trượt #200, giữ WOW) → DELETE → NONE` ✅
 
-## Ma trận năng lực
+## Ma trận năng lực (RECONCILE LIVE 2026-12-31, uid 61597203621998)
 
-| Object | like/love/wow/haha/sad/angry | care/thankful/pride/fire/hundred |
-|---|---|---|
-| photo / user / page post (non-group) | ✅ set đúng type | ❌ `(#200) Permissions error` |
-| group post (acc KHÔNG là thành viên) | ❌ `(#100) Unsupported post request` | ❌ |
+**CARE phụ thuộc QUYỀN SỞ HỮU object** — KHÔNG đánh đồng own-post với mọi post:
 
-- Enum hợp lệ (lộ qua lỗi type sai): `{NONE, LIKE, LOVE, WOW, HAHA, SAD, ANGRY, THANKFUL, PRIDE, CARE, FIRE, HUNDRED}`.
-  Nhưng chỉ **6 cổ điển** set được; nhóm mới (CARE/THANKFUL/PRIDE/FIRE/HUNDRED) nằm trong enum mà set → `#200 Permissions error` → chỉ GUI.
+| Object | 6 cổ điển (like/love/wow/haha/sad/angry) | CARE | thankful/pride/fire/hundred |
+|---|---|---|---|
+| **Object của CHÍNH acc** (self post / own photo / own page post) | ✅ set đúng type | ✅ **SET ĐƯỢC** (LIVE 31/12: viewer=CARE, typecount=1) | ❌ `#200` |
+| Object NGƯỜI KHÁC (photo/post người lạ, non-group) | ✅ set đúng type | ❌ `#200` (LIVE 03/12) | ❌ `#200` |
+| **Comment** (bất kỳ) | ❌ `#100` không hỗ trợ | ❌ `#100` | ❌ `#100` |
+| group post (acc KHÔNG là thành viên) | ❌ `(#100) Unsupported` | ❌ | ❌ |
+
+- Enum hợp lệ: `{NONE, LIKE, LOVE, WOW, HAHA, SAD, ANGRY, THANKFUL, PRIDE, CARE, FIRE, HUNDRED}`.
+- 6 cổ điển: set được trên mọi post acc tương tác được. **CARE: set được trên object CỦA MÌNH** (self/own-photo/own-page, LIVE 31/12) nhưng `#200` trên object người khác (03/12) → tuỳ quyền sở hữu. THANKFUL/PRIDE/FIRE/HUNDRED vẫn `#200` (chỉ GUI). **React trên COMMENT = `#100`** (REST không hỗ trợ, cần GraphQL).
 - `/reactions` **Unsupported trên group** = quyền tài khoản (acc chưa join group), KHÔNG phải API lỗi. Acc là thành viên thì mới tương tác được (kể cả GUI).
 - `/likes` khác edge: ăn plain LIKE kể cả group (dùng composite `gid_pid`) khi acc tương tác được; **bỏ qua `reaction_type`** (luôn ra LIKE) → KHÔNG dùng để thả reaction giàu.
 - Phân biệt link-chết vs acc-không-tương-tác-được: GET bare id — còn sống (có `id`) = acc không tương tác được (die=false); GET fail = link die (die=true).
